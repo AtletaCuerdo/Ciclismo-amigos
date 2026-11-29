@@ -543,6 +543,13 @@ y el público de las gradas lleva menos caras (60 en vez de 84; son ~8500). Ahor
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 
 ### Próximos pasos
+- **José (29-11, pendiente de sus respuestas):** 1) «cada ~30 s se pone dura»: sospecha principal, la 〰️ horquilla puesta
+  sin saberlo (`rodillos.horquilla` se queda guardada en el aparato; sube y baja cada ~18 s). Descartado: sesión abierta de
+  Jesús (no la había) y fallo general (Juanillo rodó bien). Preguntado: ¿sale «〰️ Horquilla ±N W»?, ¿qué entreno?, captura
+  del Registro. Si se confirma, propuesta: que no se guarde entre sesiones y que se vea más. 2) Al cambiar de emisora se le
+  caían rodillo (Suito) y banda en el iPad. A Jesús (iPad + Redmi Buds 4 Pro) nunca le pasó. Preguntado: modelo de iPad,
+  ¿auriculares/altavoz Bluetooth o altavoz del iPad?, ¿la web volvía al inicio o solo sensores en blanco? Prueba: radio por
+  el altavoz del iPad. Posible arreglo si hace falta: un solo reproductor en iOS (hoy hay dos y se solapan un instante).
 - **Comprobar el consumo de Firebase el 02-12-2026** (Jesús lo pidió; hay un recordatorio programado): captura de Realtime
   Database → Uso. Antes de los arreglos del 26-11: **203 MB de descarga en 7 días** (+235 % sobre la semana anterior),
   6,44 MB guardados, plan Spark (10 GB/mes). Si ha bajado, apuntarlo; si no, buscar qué más descarga.
