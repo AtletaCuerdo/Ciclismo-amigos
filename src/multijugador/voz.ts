@@ -45,6 +45,79 @@ export interface EstadoVoz {
 
 export const ESTADO_VOZ_APAGADA: EstadoVoz = { activa: false, conectando: false, mudo: false, yoHablando: false, otros: [], error: null };
 
+/**
+ * Micro y audio que se guardan entre una conexión y la siguiente: al cambiar de circuito la voz se
+ * cuelga y vuelve a conectar sola, y en el iPad pedir otra vez el micro sin un toque puede fallar o
+ * volver a sacar la pregunta del permiso. Así se reutiliza el que ya estaba abierto.
+ */
+export interface ReservaMicro {
+  micro: MediaStream | null;
+  ctx: AudioContext | null;
+}
+
+/** Suelta del todo el micro guardado (se apaga el indicador del micro del navegador). */
+export function soltarReserva(r: ReservaMicro) {
+  r.micro?.getTracks().forEach((t) => t.stop());
+  r.micro = null;
+  void r.ctx?.close().catch(() => undefined);
+  r.ctx = null;
+}
+
+function microVivo(m: MediaStream | null): m is MediaStream {
+  return !!m && m.getAudioTracks().some((t) => t.readyState === 'live');
+}
+
+const esIosVoz = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+/** Cómo desbloquear el micro en este aparato. */
+export function comoDesbloquearMicro() {
+  if (esIosVoz()) return 'Abre Ajustes del iPad/iPhone → Bluefy → activa «Micrófono», vuelve aquí y toca otra vez «Hablar».';
+  if (/Android/.test(navigator.userAgent))
+    return 'Toca el candado (o ⚙️) a la izquierda de la dirección → Permisos → Micrófono → Permitir, y vuelve a tocar «Hablar».';
+  return 'Pulsa el candado (o ⚙️) a la izquierda de la dirección de la web → Micrófono → Permitir, y recarga la página.';
+}
+
+/** Aviso según por qué no se pudo usar el micro. */
+export function mensajeErrorMicro(e: unknown) {
+  const nombre = (e as { name?: string } | null)?.name ?? '';
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia)
+    return 'Este navegador no deja usar el micrófono. Usa Chrome (ordenador o Android) o Bluefy (iPad/iPhone).';
+  if (['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(nombre))
+    return `🔒 El micrófono está bloqueado para RideCrew (el navegador ya no vuelve a preguntar). ${comoDesbloquearMicro()}`;
+  if (['NotReadableError', 'TrackStartError', 'AbortError'].includes(nombre))
+    return 'El micrófono lo está usando otra app (WhatsApp, una llamada…). Ciérrala y vuelve a tocar «Hablar».';
+  if (['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError'].includes(nombre))
+    return 'Este aparato no tiene ningún micrófono disponible (¿cascos sin micro conectados?).';
+  return 'No se pudo usar el micrófono. Revisa que el navegador tenga permiso para usarlo.';
+}
+
+/**
+ * ¿El micro ya está bloqueado? (en el ordenador y Android se sabe antes de tocar; en iPhone/iPad no:
+ * allí siempre dice que no). Llama a `cb` ahora y cada vez que cambie; devuelve cómo dejar de escuchar.
+ */
+export function vigilarMicroBloqueado(cb: (bloqueado: boolean) => void): () => void {
+  let estado: PermissionStatus | null = null;
+  let vivo = true;
+  const alCambiar = () => estado && cb(estado.state === 'denied');
+  if (!esIosVoz() && navigator.permissions?.query) {
+    navigator.permissions
+      .query({ name: 'microphone' as PermissionName })
+      .then((p) => {
+        if (!vivo) return;
+        estado = p;
+        alCambiar();
+        p.addEventListener('change', alCambiar);
+      })
+      .catch(() => undefined);
+  }
+  return () => {
+    vivo = false;
+    estado?.removeEventListener('change', alCambiar);
+  };
+}
+
 /** Servidores públicos para descubrir la dirección de cada uno (gratis). */
 const SERVIDORES_ICE: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
@@ -78,6 +151,8 @@ export class Voz {
       navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       }),
+    /** Micro y audio de la conexión anterior (se reutilizan si siguen abiertos). */
+    private reserva: ReservaMicro = { micro: null, ctx: null },
   ) {}
 
   private avisar(cambios: Partial<EstadoVoz> = {}) {
@@ -106,19 +181,27 @@ export class Voz {
   async encender() {
     if (this.estado.activa || this.estado.conectando) return;
     this.avisar({ conectando: true, error: null });
-    try {
-      // El audio (y en iOS el permiso del micro) tiene que arrancar con el toque del botón
-      this.ctx = new AudioContext();
+    if (microVivo(this.reserva.micro) && this.reserva.ctx && this.reserva.ctx.state !== 'closed') {
+      // Vuelve a conectar (p. ej. tras cambiar de circuito) con el micro que ya estaba abierto
+      this.ctx = this.reserva.ctx;
+      this.micro = this.reserva.micro;
+      this.micro.getAudioTracks().forEach((t) => (t.enabled = true));
       void this.ctx.resume().catch(() => undefined);
-      this.micro = await this.pedirMicro();
-    } catch {
-      this.ctx?.close().catch(() => undefined);
-      this.ctx = null;
-      this.avisar({
-        conectando: false,
-        error: 'No se pudo usar el micrófono. Revisa que el navegador tenga permiso para usarlo.',
-      });
-      return;
+    } else {
+      soltarReserva(this.reserva);
+      try {
+        // El audio (y en iOS el permiso del micro) tiene que arrancar con el toque del botón
+        this.ctx = new AudioContext();
+        void this.ctx.resume().catch(() => undefined);
+        this.micro = await this.pedirMicro();
+      } catch (e) {
+        this.ctx?.close().catch(() => undefined);
+        this.ctx = null;
+        this.avisar({ conectando: false, error: mensajeErrorMicro(e) });
+        return;
+      }
+      this.reserva.micro = this.micro;
+      this.reserva.ctx = this.ctx;
     }
     this.nivelYo = this.medidor(this.micro) ?? null;
     this.cancelar.push(this.canal.alRecibir((s) => void this.recibir(s)));
@@ -135,16 +218,23 @@ export class Voz {
     this.avisar({ activa: true, conectando: false, mudo: false });
   }
 
-  async apagar() {
+  /** @param guardarMicro deja el micro abierto para la próxima conexión (cambio de circuito). */
+  async apagar(guardarMicro = false) {
     if (this.reloj) clearInterval(this.reloj);
     this.reloj = null;
     for (const c of this.cancelar) c();
     this.cancelar = [];
     for (const uid of [...this.pares.keys()]) this.colgar(uid);
-    this.micro?.getTracks().forEach((t) => t.stop());
+    if (!guardarMicro || this.reserva.micro !== this.micro) {
+      this.micro?.getTracks().forEach((t) => t.stop());
+      await this.ctx?.close().catch(() => undefined);
+      if (this.reserva.micro === this.micro) {
+        this.reserva.micro = null;
+        this.reserva.ctx = null;
+      }
+    }
     this.micro = null;
     this.nivelYo = null;
-    await this.ctx?.close().catch(() => undefined);
     this.ctx = null;
     this.presentes = [];
     this.hablando.clear();

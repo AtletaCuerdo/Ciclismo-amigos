@@ -174,6 +174,7 @@ interface Props {
   voz?: {
     estado: EstadoVoz;
     disponible: boolean;
+    bloqueado?: boolean;
     onEncender: () => void;
     onApagar: () => void;
     onSilenciar: (mudo: boolean) => void;

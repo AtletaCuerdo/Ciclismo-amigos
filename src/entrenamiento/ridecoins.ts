@@ -50,7 +50,7 @@ export const NUTRICION: Nutricion[] = [
   { id: 'energetica', nombre: 'Bebida energética + donut', emoji: '🥤', carbos: 60, cafeina: true, precio: 95, mejora: 0.06, duracionS: 720, parada: 'gasolinera' },
   { id: 'colaTortilla', nombre: 'Refresco de cola + pincho de tortilla', emoji: '🥘', carbos: 55, cafeina: true, precio: 85, mejora: 0.05, duracionS: 600, parada: 'bar' },
   { id: 'cafeTostadas', nombre: 'Café + tostadas', emoji: '☕', carbos: 45, cafeina: true, precio: 80, mejora: 0.05, duracionS: 600, parada: 'cafeteria' },
-  { id: 'masaje', nombre: 'Masaje de piernas', emoji: '💆', carbos: 0, cafeina: false, precio: 90, mejora: 0.03, duracionS: 1200, parada: 'fisio' },
+  { id: 'masaje', nombre: 'Masaje de piernas', emoji: '💆', carbos: 0, cafeina: false, precio: 60, mejora: 0.03, duracionS: 1200, parada: 'fisio' },
 ];
 
 /** Lo que se vende en la tienda (lo de los sitios del recorrido solo se compra allí). */

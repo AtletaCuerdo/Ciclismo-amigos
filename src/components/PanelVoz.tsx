@@ -2,7 +2,7 @@
  * 🎙️ Voz con los amigos (abajo, junto a los emojis): un toque para entrar y hablar sin tocar más la
  * pantalla; el micro se puede silenciar y se ve quién está hablando.
  */
-import type { EstadoVoz } from '../multijugador/voz';
+import { comoDesbloquearMicro, type EstadoVoz } from '../multijugador/voz';
 
 export function PanelVoz({
   voz,
@@ -10,6 +10,8 @@ export function PanelVoz({
   voz: {
     estado: EstadoVoz;
     disponible: boolean;
+    /** El navegador ya dice que el micro está bloqueado (ordenador y Android). */
+    bloqueado?: boolean;
     onEncender: () => void;
     onApagar: () => void;
     onSilenciar: (mudo: boolean) => void;
@@ -23,11 +25,15 @@ export function PanelVoz({
           className="hud boton-voz"
           disabled={!voz.disponible || e.conectando}
           onClick={voz.onEncender}
-          title="Habla con tus amigos sin tocar la pantalla (mejor con auriculares)"
+          title={voz.bloqueado ? comoDesbloquearMicro() : 'Habla con tus amigos sin tocar la pantalla (mejor con auriculares)'}
         >
-          🎙️ {e.conectando ? 'Conectando…' : 'Hablar'}
+          {e.conectando ? '🎙️ Conectando…' : voz.bloqueado ? '🔒 Micro bloqueado' : '🎙️ Hablar'}
         </button>
-        {e.error && <span className="hud voz-aviso">{e.error}</span>}
+        {e.error ? (
+          <span className="hud voz-aviso">{e.error}</span>
+        ) : (
+          voz.bloqueado && <span className="hud voz-aviso">🔒 El micro está bloqueado. {comoDesbloquearMicro()}</span>
+        )}
       </div>
     );
   }

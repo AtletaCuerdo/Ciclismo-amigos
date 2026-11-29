@@ -216,9 +216,14 @@ export class Radio {
     return this.volumen * (this.agachada ? 0.25 : 1);
   }
 
-  /** Arranca la dirección en el otro reproductor y, cuando suena, funde de uno a otro (8 s de margen). */
+  /**
+   * Arranca la dirección en el otro reproductor y, cuando suena, funde de uno a otro (8 s de margen).
+   * En iPhone/iPad no hay fundido (no se puede tocar el volumen), así que se usa siempre el mismo
+   * reproductor: nunca suenan dos emisoras a la vez. Con cascos Bluetooth, dos sonidos a la vez
+   * cargaban el Bluetooth del iPad y se caían el rodillo y la banda de pulso.
+   */
   private sonar(url: string, turno: number): Promise<boolean> {
-    const sig = 1 - this.actual;
+    const sig = this.ios ? this.actual : 1 - this.actual;
     const nuevo = this.audios[sig];
     const viejo = this.audios[this.actual];
     return new Promise((resolver) => {
@@ -236,13 +241,14 @@ export class Radio {
           return;
         }
         this.actual = sig;
-        this.fundir(viejo, nuevo);
+        if (nuevo !== viejo) this.fundir(viejo, nuevo);
         resolver(true);
       };
       const tiempo = setTimeout(() => acabar(false), 8000);
       nuevo.onplaying = () => acabar(true);
       nuevo.onerror = () => acabar(false);
       if (!this.ios) nuevo.volume = viejo.paused ? this.volObjetivo() : 0;
+      else nuevo.pause();
       nuevo.src = url;
       nuevo.play().catch(() => acabar(false));
     });

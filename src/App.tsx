@@ -126,7 +126,7 @@ import { apuntarMarca, guardarFantasma, leerFantasma, recuperarMisMarcas, subirM
 import { mantenerPantallaEncendida, soltarPantalla } from './pantallaEncendida';
 import { DjAutomatico, RADIO_APAGADA, Radio, type EstadoRadio, type IdEmisora } from './musica/radio';
 import { AVISO_PARADA_M, INFO_PARADA, PARADAS } from './recorrido/paradas';
-import { ESTADO_VOZ_APAGADA, Voz, canalFirebase, type EstadoVoz } from './multijugador/voz';
+import { ESTADO_VOZ_APAGADA, Voz, canalFirebase, soltarReserva, vigilarMicroBloqueado, type EstadoVoz, type ReservaMicro } from './multijugador/voz';
 import { CIRCUITO, LONGITUD_VUELTA_M, pendiente as pendienteRuta, usarCircuito } from './recorrido/perfil';
 import { CIRCUITOS, CRUCES, CRUCE_CAMBIO_M, circuitoPorId, longitudDe } from './recorrido/circuitos';
 import { Moneda } from './components/Moneda';
@@ -1553,6 +1553,11 @@ export default function App() {
   const [voz, setVoz] = useState<EstadoVoz>(ESTADO_VOZ_APAGADA);
   /** Quiere la voz encendida: al cambiar de circuito (otra sala) se vuelve a conectar sola. */
   const vozQueridaRef = useRef(false);
+  /** El micro abierto se guarda al cambiar de circuito (en el iPad, volver a pedirlo sin un toque falla). */
+  const reservaMicroRef = useRef<ReservaMicro>({ micro: null, ctx: null });
+  /** En el ordenador y Android: ¿el micro ya está bloqueado? (el botón lo dice antes de tocarlo) */
+  const [microBloqueado, setMicroBloqueado] = useState(false);
+  useEffect(() => (enRecorrido ? vigilarMicroBloqueado(setMicroBloqueado) : undefined), [enRecorrido]);
   /** Firebase ya cargado (la salida lo carga): así el micro se pide en el mismo toque del botón. */
   const fbVozRef = useRef<typeof import('./multijugador/firebase') | null>(null);
   useEffect(() => {
@@ -1562,7 +1567,14 @@ export default function App() {
     const fb = fbVozRef.current;
     if (!fb || salida.estado !== 'dentro' || !salida.miUid || vozRef.current) return;
     vozQueridaRef.current = true;
-    const v = new Voz(canalFirebase(fb, CIRCUITO.sala, salida.miUid), salida.miUid, nombreVisible || 'Ciclista', setVoz);
+    const v = new Voz(
+      canalFirebase(fb, CIRCUITO.sala, salida.miUid),
+      salida.miUid,
+      nombreVisible || 'Ciclista',
+      setVoz,
+      undefined,
+      reservaMicroRef.current,
+    );
     vozRef.current = v;
     void v.encender().then(() => {
       // Sin permiso del micro o sin reglas: se queda apagada (con el aviso)
@@ -1573,12 +1585,16 @@ export default function App() {
     vozQueridaRef.current = querida;
     const v = vozRef.current;
     vozRef.current = null;
-    void v?.apagar();
+    // Si se va a volver a conectar sola (cambio de circuito), el micro se queda abierto
+    const reserva = reservaMicroRef.current;
+    if (v) void v.apagar(querida).then(() => !querida && soltarReserva(reserva));
+    else if (!querida) soltarReserva(reserva);
   };
   // Fuera de la salida (o cambiando de circuito) se cuelga; al volver a entrar, si la querías, se enciende
   useEffect(() => {
     if (salida.estado !== 'dentro' || !enRecorrido) {
       if (vozRef.current) apagarVoz(enRecorrido && vozQueridaRef.current);
+      else if (!enRecorrido) soltarReserva(reservaMicroRef.current);
     } else if (vozQueridaRef.current && !vozRef.current) encenderVoz();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salida.estado, enRecorrido]);
@@ -3171,6 +3187,7 @@ export default function App() {
             voz={{
               estado: voz,
               disponible: salida.estado === 'dentro' && !!salida.miUid,
+              bloqueado: microBloqueado,
               onEncender: encenderVoz,
               onApagar: () => apagarVoz(false),
               onSilenciar: (m: boolean) => vozRef.current?.silenciar(m),

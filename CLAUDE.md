@@ -361,8 +361,8 @@ Edificios sencillos en `escena.crearParadas` (lado derecho salvo agua; sin valla
 arcén (`escena.irAlArcen`) y al llegar sale la pantalla de dentro (`DentroParada`) con el menú: se paga con RideCoins y se
 toma al momento, sustituye al efecto que hubiera (`comprarEnParada` en App). Menús en `NUTRICION` con `parada`
 (fuera de la tienda: `NUTRICION_TIENDA`): helado «Mas y Von» 70 (+5 %, 8′), bebida energética + donut 95 (+6 %,
-12′), refresco de cola + pincho de tortilla 85 (+5 %, 10′), café + tostadas 80 (+5 %, 10′), masaje de piernas 90 (+3 %,
-20′). Sin marcas (ni Maxibon ni Red Bull ni Coca-Cola). El entreno, el ERG, el tiempo y los km siguen; al salir el ciclista
+12′), refresco de cola + pincho de tortilla 85 (+5 %, 10′), café + tostadas 80 (+5 %, 10′), masaje de piernas 60 (+3 %,
+20′; antes 90). Sin marcas (ni Maxibon ni Red Bull ni Coca-Cola). El entreno, el ERG, el tiempo y los km siguen; al salir el ciclista
 está donde le toca por lo pedaleado. Pegado a otro no se para. Sin reglas nuevas.
 23-11 (3): «⬆️ Seguir» no quitaba el aviso (solo ponía «no parar»): ahora `seguidoEn` (App) lo esconde hasta pasar
 ese sitio (vuelve en la vuelta siguiente); «Seguir sin tomar nada» también olvida la parada.
@@ -538,6 +538,17 @@ hasta recargar.
 reales (~4000 árboles con sombra, `vegetacionReal`) se dibuja a < 260 m del ciclista, y en una pista de 1 km eso es toda la
 vuelta a la vez (detrás de las gradas, que la tapan). En el velódromo ya no se pone (quedan los árboles sencillos lejanos)
 y el público de las gradas lleva menos caras (60 en vez de 84; son ~8500). Ahora ~1,7 M, como el Lago.
+
+29-11: arreglos tras el feedback de José (iPad básico, iPadOS 27.0.1, cascos de transmisión ósea Bluetooth). 1) Radio: en
+iOS un solo reproductor (`sonar` usa el mismo `audio`; antes el nuevo arrancaba con el viejo sonando y en el iPad no hay
+fundido): nunca suenan dos emisoras a la vez (sospecha: con cascos Bluetooth, eso tiraba rodillo y banda). En el ordenador,
+igual (fundido). 2) Micro: `mensajeErrorMicro` (bloqueado con los pasos según aparato, `comoDesbloquearMicro`; ocupado por
+otra app; sin micro; navegador sin micro). 3) `vigilarMicroBloqueado` (Permissions API, no en iOS): el botón dice «🔒 Micro
+bloqueado» con los pasos antes de tocarlo. 4) Al cambiar de circuito el micro no se vuelve a pedir: `ReservaMicro`
+(`reservaMicroRef` en App) guarda micro y AudioContext; `apagar(true)` los deja abiertos y se sueltan al salir de la voz o
+del recorrido (`soltarReserva`). Probado en Chromium (ordenador y con agente de iPad): dos aparatos conectan, tras el cambio
+reconectan con el mismo micro (2 peticiones, no 3), al salir se apaga, avisos correctos, radio sin solaparse en iPad.
+Masaje del fisio: 60 RideCoins (broma del club; antes 90). Sin reglas nuevas.
 
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
