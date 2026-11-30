@@ -558,6 +558,12 @@ lectura sigue alta (> 1,8× esa media) es real; si vuelve a lo normal, se cambia
 récords, Strava); en pantalla igual. Probado: Z2 con 10 s a 480 W (libre y ERG), sprints de 3 y 5 s, pico de 1 y 2 lecturas.
 Radio de José: confirmado que era el iPad básico con cascos Bluetooth (sin cascos, perfecto).
 
+30-11 (2): conexión a Firebase desde la sesión en la nube (MCP de Firebase, `firebase_login` con la cuenta de Google de
+Jesús; red del entorno abierta a auth.firebase.tools, Google y la base de datos). Las reglas de la nube son idénticas a
+`firebase/database.rules.json` (comprobado con `npx firebase-tools@14 database:get /.settings/rules --instance
+ciclismo-amigos-default-rtdb`; `firebase_get_security_rules` da «Invalid URL» por la instancia europe-west1). La sesión
+de Firebase es solo de esa conversación: en otra hay que volver a entrar. Datos de los amigos: solo si Jesús lo pide.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 
