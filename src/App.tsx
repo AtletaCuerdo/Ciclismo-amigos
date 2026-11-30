@@ -663,6 +663,7 @@ export default function App() {
     () => pendienteRef.current,
     () => adelantoRef.current,
     () => ({ pesoKg: perfil.pesoKg, edad: perfil.edad, sexo: perfil.sexo }),
+    () => ({ ftp: perfil.ftp, objetivo: objetivoRef.current }),
   );
 
   // ---- Punto del circuito ----

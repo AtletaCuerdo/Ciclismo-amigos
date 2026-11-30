@@ -10,6 +10,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { nuevoId } from './almacen';
 import { kcalSesion, type DatosCalorias } from './calorias';
+import { FiltroPicos, type CorreccionPico, type ReferenciaPicos } from './filtroPicos';
 import { calcularResumen } from './resumen';
 import type { Entreno, Muestra } from './tipos';
 
@@ -72,8 +73,17 @@ export function useGrabacion(
   leerAdelanto?: () => number,
   /** Peso, edad y sexo para las calorías. */
   leerDatosCalorias?: () => DatosCalorias,
+  /** FTP y objetivo del entreno, para el filtro de picos imposibles (`filtroPicos.ts`). */
+  leerReferenciaPicos?: () => ReferenciaPicos,
 ) {
   const g = useRef<Interno>(vacio());
+  const filtro = useRef(new FiltroPicos());
+  const leerReferenciaPicosRef = useRef(leerReferenciaPicos);
+  leerReferenciaPicosRef.current = leerReferenciaPicos;
+  /** Las lecturas cambiadas por el filtro: se ajusta la suma de vatios. */
+  const ajustar = (s: Interno, cambios: CorreccionPico[]) => {
+    for (const c of cambios) s.sumaPotencia += c.despues - c.antes;
+  };
   const [, refrescar] = useReducer((x: number) => x + 1, 0);
 
   // Refs para usar siempre las funciones más recientes dentro del intervalo
@@ -124,6 +134,9 @@ export function useGrabacion(
         s.sumaPotencia += m.p;
         s.muestrasPotencia++;
         if (a.potenciaEsEstimada) s.potenciaEstimada = true;
+        // Lecturas falsas sueltas del rodillo (p. ej. 1613 W en un rodaje suave)
+        const ref = leerReferenciaPicosRef.current?.();
+        if (ref) ajustar(s, filtro.current.revisar(s.muestras, ref));
       }
       refrescar();
     }, 1000);
@@ -156,6 +169,8 @@ export function useGrabacion(
   const finalizar = (): Entreno | null => {
     pausar();
     const actual = g.current;
+    ajustar(actual, filtro.current.cerrar(actual.muestras));
+    filtro.current = new FiltroPicos();
     g.current = vacio();
     refrescar();
     if (actual.muestras.length === 0 || actual.inicio === null) return null;
@@ -173,6 +188,7 @@ export function useGrabacion(
   };
 
   const descartar = () => {
+    filtro.current = new FiltroPicos();
     g.current = vacio();
     refrescar();
   };
@@ -187,6 +203,7 @@ export function useGrabacion(
 
   /** Vuelve a cargar una grabación guardada (queda en pausa: se sigue con «Seguir»). */
   const restaurar = (x: Interno) => {
+    filtro.current = new FiltroPicos();
     g.current = { ...vacio(), ...x, corriendo: false, tramoDesde: null, ultimoTick: null };
     refrescar();
   };

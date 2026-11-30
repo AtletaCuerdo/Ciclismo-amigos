@@ -550,6 +550,14 @@ del recorrido (`soltarReserva`). Probado en Chromium (ordenador y con agente de 
 reconectan con el mismo micro (2 peticiones, no 3), al salir se apaga, avisos correctos, radio sin solaparse en iPad.
 Masaje del fisio: 60 RideCoins (broma del club; antes 90). Sin reglas nuevas.
 
+30-11: filtro de picos imposibles (`entrenamiento/filtroPicos.ts`, en `useGrabacion` con `leerReferenciaPicos` = FTP y
+`objetivoRef`). José (Suito, iPad): 1613 W sueltos en un rodaje a 129 W. Un salto > 2×FTP y > 2,5× la media de las 3
+lecturas anteriores (y no cerca de lo que pide el ERG: ≤ 1,5× objetivo no se revisa) queda a la espera: si la siguiente
+lectura sigue alta (> 1,8× esa media) es real; si vuelve a lo normal, se cambia por la lectura anterior (y se ajusta
+`sumaPotencia`). Más de 4×FTP necesita 2 lecturas altas. Pendiente al terminar = fallo. Solo cambia lo grabado (máximos,
+récords, Strava); en pantalla igual. Probado: Z2 con 10 s a 480 W (libre y ERG), sprints de 3 y 5 s, pico de 1 y 2 lecturas.
+Radio de José: confirmado que era el iPad básico con cascos Bluetooth (sin cascos, perfecto).
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 
