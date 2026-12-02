@@ -583,20 +583,32 @@ bloques. Probado: reglas en el emulador (11 casos) y dos cuentas en el navegador
 bloque y Beto la sigue). Reglas subidas por mí a Firebase el 02-12 (`firebase-tools deploy --only database`; copia de las
 anteriores comprobada) y verificadas: iguales a las del proyecto. Confirmado por Jesús el 02-12: funciona.
 
+03-12: **grupo con anfitrión** (sesión de Jesús con Dani: al cambiar de circuito Dani se quedaba, el entreno dejaba de
+seguirse y el anfitrión saltaba de uno a otro). En App: 1) el anfitrión no cambia solo: si se va de la sala se le esperan
+3 min (`ausenteRef`) antes de que otro coja el mando; botón «👑 Pasar el mando a X» (`pasarMando` → `salida.pasarMando`,
+y quien lo pasa no lo reclama: `anfitrionHastaRef` = 0, `heredadoRef`). 2) Al cambiar de circuito (cruce o meta) el
+anfitrión escribe en la sala que deja `quedada.va` = { c, s, t } (`anunciarCambioCircuito`) y llega «trayendo el grupo»
+(`traigoGrupoRef`: coge el mando de la sala nueva con el mismo modo y suministros, sin esperar); los demás (no sueltos) lo
+ven (`vaVistoRef`: lo que ya estaba al entrar no cuenta), van al mismo punto (`pasarACircuito`) y esperan 30 s sin coger el
+mando (`esperoAnfitrionRef`). El anfitrión puede girar en los cruces aunque vaya pegado. 3) «Su entreno» no se abandona hasta
+45 s sin datos del amigo (`nuloDesdeRef`): sobrevive al cambio de sala. 4) Intensidad: cualquiera que sigue el entreno la
+cambia para todos (`salas/{sala}/intensidad` = { v, para, uid, t }, `pedirIntensidad`/`escucharIntensidad`; el que marca el
+entreno la aplica y la publica). 5) «⏮ Bloque atrás» (`bloqueAtras`: al principio del tramo anterior; repetir una serie) y
+«Saltar bloque»: solo quien marca el entreno (al que le sigue, aviso). 6) Las tres franjas del centro (quedada, «juntos», su
+entreno) son ahora una etiqueta pequeña arriba a la derecha (`.chip-grupo`: «👑 Ana · 🏋️ entreno de Ana» y ⚙️ con Soltarme,
+carrera libre, suministros y pasar el mando); el centro queda para el crono de subidas y metas volantes. En el móvil, abajo.
+7) Grupetas en grupo: solo las compartidas de la sala (las propias salían repetidas) y solo el anfitrión las crea. 8) Strava:
+título = nombre del entreno (rodando libre, «Rodaje virtual · N km»); descripción «Entrenamiento realizado con app RideCrew» o
+«Beluquedada en RideCrew» si hubo compañeros (`resumen.companeros`). OJO: antes el título acababa en « · rodillo» y TriCoach
+Entrenos lo usaba para emparejar (ver 21-11 (3)): revisar allí. Fotos en Strava: la API pública no deja subirlas (Zwift y
+MyWhoosh son socios de Strava). Reglas nuevas (`quedada.va`, `intensidad`), probadas en el emulador (11 casos). Probado con dos
+cuentas en el navegador: unirse a su entreno, intensidad de Beto → Ana, bloque atrás, Beto no salta, Ana se va al Faro y Beto
+la sigue con el entreno en el mismo minuto, Ana sigue de anfitriona allí y pasa el mando a Beto (se mantiene).
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 
 ### Próximos pasos
-- **Grupo con anfitrión (02-12, ACORDADO, sin empezar; Jesús va a mandar antes unas fotos del móvil):** sesión con Dani:
-  al cambiar Jesús de circuito, Dani se quedó (salas distintas → «sigues tú solo» y dejó de seguir el entreno); al volver y
-  repetir el 4×12 no le llegó; el anfitrión saltaba de uno a otro al salir y entrar de salas. Decidido: 1) el anfitrión
-  (el primero que rueda) no cambia solo; solo si se va de verdad (varios minutos) o con un botón «pasar el mando»; 2) el
-  grupo entero (también quien rueda con su propio entreno) va con el anfitrión en cruces y cambios de circuito en meta,
-  salvo quien pulse «Soltarme»; 3) si el anfitrión cambia de entreno, cambia a quien hace el suyo (los que llevan el suyo
-  propio lo conservan); 4) intensidad +/−: cualquiera la cambia para todos (ya pasa y le gusta: «así nos puteamos»);
-  5) «Saltar bloque» y el nuevo «⏮ Bloque atrás» (al principio del bloque anterior: repetir el 12′ para hacer 5×12) solo
-  los pulsa el anfitrión y mueven a todo el grupo. Idea técnica: nodo del grupo por uid del anfitrión, independiente de la
-  sala (circuito, punto, entreno, modo); reglas nuevas, las sube Claude con firebase-tools.
 - **José (29-11, pendiente de sus respuestas):** 1) «cada ~30 s se pone dura»: sospecha principal, la 〰️ horquilla puesta
   sin saberlo (`rodillos.horquilla` se queda guardada en el aparato; sube y baja cada ~18 s). Descartado: sesión abierta de
   Jesús (no la había) y fallo general (Juanillo rodó bien). Preguntado: ¿sale «〰️ Horquilla ±N W»?, ¿qué entreno?, captura

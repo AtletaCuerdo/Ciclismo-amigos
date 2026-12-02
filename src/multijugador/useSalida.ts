@@ -97,6 +97,8 @@ export interface Quedada {
   cambio: number;
   /** Punto del circuito donde se reagrupa (m). */
   s: number;
+  /** El anfitrión se va a otro circuito (cruce o meta): el grupo va con él. `t`: hora de su aparato. */
+  va: { c: string; s: number; t: number } | null;
 }
 
 export interface MisDatos {
@@ -352,6 +354,10 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
                     suministros: v.suministros === true,
                     cambio: Number(v.cambio) || 0,
                     s: Number(v.s) || 0,
+                    va:
+                      v.va && typeof v.va.c === 'string' && typeof v.va.s === 'number'
+                        ? { c: v.va.c, s: v.va.s, t: Number(v.va.t) || 0 }
+                        : null,
                   }
                 : null,
             );
@@ -452,17 +458,18 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
    * Quedada: me hago anfitrión. `nueva`: empieza de cero (todos juntos, sin suministros); si no, solo
    * cambia el anfitrión y lo demás se queda como estaba.
    */
-  const serAnfitrion = async (nueva: boolean) => {
+  const serAnfitrion = async (nueva: boolean, traigo?: { modo: 'juntos' | 'libre'; suministros: boolean }) => {
     const s = sesion.current;
     if (!s) return false;
     const ref = s.fb.ref(s.fb.db, `salas/${s.sala}/quedada`);
     try {
-      if (nueva || !quedada)
+      if (nueva || !quedada || traigo)
         await s.fb.set(ref, {
           anfitrion: s.uid,
           nombre: s.nombre,
-          modo: 'juntos',
-          suministros: false,
+          // Si llego de otro circuito con mi grupo, la quedada sigue como estaba
+          modo: traigo?.modo ?? 'juntos',
+          suministros: traigo?.suministros ?? false,
           cambio: Date.now(),
           s: 0,
         });
@@ -471,6 +478,61 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     } catch {
       return false;
     }
+  };
+
+  /** Pasa el mando de la quedada a otro ciclista de la sala. */
+  const pasarMando = async (uid: string, nombre: string) => {
+    const s = sesion.current;
+    if (!s) return false;
+    try {
+      await s.fb.update(s.fb.ref(s.fb.db, `salas/${s.sala}/quedada`), { anfitrion: uid, nombre: nombre.slice(0, 30) || 'Ciclista' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** El anfitrión avisa en la sala que deja de que se va a otro circuito (`c`) en el punto `s`. */
+  const anunciarCambioCircuito = async (c: string, punto: number) => {
+    const s = sesion.current;
+    if (!s) return false;
+    try {
+      await s.fb.update(s.fb.ref(s.fb.db, `salas/${s.sala}/quedada`), {
+        va: { c, s: Math.round(Math.max(0, Math.min(1000000, punto))), t: Date.now() },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** Intensidad del entreno compartido: cualquiera del grupo la cambia para todos (la aplica `para`, el que lo marca). */
+  const pedirIntensidad = async (para: string, v: number) => {
+    const s = sesion.current;
+    if (!s) return false;
+    try {
+      await s.fb.set(s.fb.ref(s.fb.db, `salas/${s.sala}/intensidad`), {
+        v: Math.round(Math.max(50, Math.min(150, v))),
+        para: para.slice(0, 40),
+        uid: s.uid,
+        t: s.fb.serverTimestamp(),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const escucharIntensidad = (cb: (x: { v: number; para: string; uid: string; t: number } | null) => void) => {
+    const s = sesion.current;
+    if (!s) return () => undefined;
+    return s.fb.onValue(
+      s.fb.ref(s.fb.db, `salas/${s.sala}/intensidad`),
+      (snap) => {
+        const v = snap.val();
+        cb(v && typeof v.v === 'number' && typeof v.para === 'string' ? { v: v.v, para: v.para, uid: String(v.uid), t: Number(v.t) || 0 } : null);
+      },
+      () => cb(null),
+    );
   };
 
   /** ¿Hay algo publicado en `entrenos/{yo}`? (para no borrarlo una y otra vez) */
@@ -656,6 +718,10 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     cambiarQuedada,
     publicarEntreno,
     escucharEntreno,
+    pasarMando,
+    anunciarCambioCircuito,
+    pedirIntensidad,
+    escucharIntensidad,
     unirse,
     salir,
   };

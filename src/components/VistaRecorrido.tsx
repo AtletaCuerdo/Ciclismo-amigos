@@ -149,6 +149,9 @@ interface Props {
     onLibre: () => void;
     onReagrupar: () => void;
     onSuministros: (si: boolean) => void;
+    /** Los demás de la quedada (para pasarles el mando). */
+    otros: { uid: string; nombre: string }[];
+    onPasarMando: (uid: string, nombre: string) => void;
   } | null;
   /** Aviso grande para todos cuando el anfitrión cambia algo (carrera libre, reagrupar, suministros). */
   avisoQuedada?: string | null;
@@ -221,6 +224,8 @@ interface Props {
     onSaltarCalentamiento: () => void;
     /** Pasa al bloque siguiente (sin cambiar el entreno). */
     onSaltarBloque: () => void;
+    /** Vuelve al principio del bloque anterior (repetir una serie). */
+    onBloqueAtras: () => void;
     /** Horquilla (W, 0 = no) de las partes duras y cómo cambiarla. */
     horquilla: number;
     onHorquilla: (w: number) => void;
@@ -423,6 +428,9 @@ function PanelEntreno({
               +
             </button>
           </div>
+          <button className="hud-entreno-boton" onClick={e.onBloqueAtras} title="Volver al principio del bloque anterior (repetir una serie)">
+            ⏮ Bloque atrás
+          </button>
           <button className="hud-entreno-boton" onClick={e.onSaltarBloque} title="Pasar al bloque siguiente">
             ⏭ Saltar bloque
           </button>
@@ -1183,76 +1191,80 @@ export default function VistaRecorrido({
         {/* Quedada y «juntos»: justo debajo de la barra de arriba (en el móvil, abajo) */}
       {(quedada || juntos || suEntreno) && (
       <div className="barra-grupo">
-      {quedada && (
-        <div className={`panel-quedada hud ${mandosQuedada ? 'desplegado' : ''}`}>
-          <span className="quedada-estado">
-            {quedada.modo === 'juntos' ? '🤝 Todos juntos' : '🏁 Carrera libre'}
-            {quedada.modo === 'libre' && (quedada.suministros ? ' · 🍬 con suministros' : ' · sin suministros')}
-            <small> · anfitrión: {quedada.soyAnfitrion ? 'tú' : quedada.anfitrion}</small>
-          </span>
-          {quedada.soyAnfitrion && (
-            <button
-              className="boton-secundario quedada-desplegar"
-              onClick={() => setMandosQuedada((m) => !m)}
-              aria-expanded={mandosQuedada}
-              title="Mandos del anfitrión"
-            >
-              {mandosQuedada ? '✕' : '⚙️'}
-            </button>
-          )}
-          {quedada.soyAnfitrion && (
-            <span className="quedada-mandos">
-              {quedada.modo === 'juntos' ? (
-                <button className="boton-secundario" onClick={quedada.onLibre} title="Cada uno con sus vatios, su peso y el rebufo">
-                  🏁 ¡Carrera libre!
-                </button>
-              ) : (
-                <button className="boton-secundario" onClick={quedada.onReagrupar} title="Todos juntos otra vez, en el punto del que va en cabeza">
-                  🤝 Reagrupar
-                </button>
-              )}
-              <button
-                className={`boton-secundario ${quedada.suministros ? 'activo' : ''}`}
-                aria-pressed={quedada.suministros}
-                onClick={() => quedada.onSuministros(!quedada.suministros)}
-                title="Geles, guayaba y paradas (solo cuentan en carrera libre)"
-              >
-                🍬 Suministros {quedada.suministros ? 'sí' : 'no'}
-              </button>
-            </span>
-          )}
-        </div>
-      )}
-      {juntos && (
-        <div className="aviso-juntos">
-          <span>
-            🔗{' '}
-            {juntos.esperando
-              ? 'Siempre juntos: esperando a tu amigo…'
-              : `Juntos con ${juntos.companeros.join(', ')} · ritmo: ${juntos.marcaRitmo ?? 'tú'}`}
-          </span>
-          <button className="aviso-anular" onClick={juntos.onSoltar} title="Seguir cada uno a su ritmo desde aquí">
-            Soltarme
-          </button>
-        </div>
-      )}
-      {suEntreno && (
-        <div className="aviso-juntos">
-          <span>
-            🏋️{' '}
-            {suEntreno.cargado
-              ? `Entreno de ${suEntreno.nombre}: vais a la vez, cada uno a su FTP`
-              : `Esperando el entreno de ${suEntreno.nombre}…`}
+        <div className={`chip-grupo hud ${mandosQuedada ? 'abierto' : ''}`}>
+          <span className="chip-grupo-texto">
+            {[
+              quedada &&
+                `👑 ${quedada.soyAnfitrion ? 'Tú' : quedada.anfitrion}${
+                  quedada.modo === 'libre' ? ` · 🏁 libre${quedada.suministros ? ' · 🍬' : ''}` : ''
+                }`,
+              !quedada && juntos && (juntos.esperando ? '🔗 esperando a tu amigo…' : `🔗 ${juntos.companeros.join(', ')}`),
+              suEntreno && (suEntreno.cargado ? `🏋️ entreno de ${suEntreno.nombre}` : `🏋️ esperando a ${suEntreno.nombre}…`),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
           <button
-            className="aviso-anular"
-            onClick={suEntreno.onSoltar}
-            title="Sigues con el entreno donde vas, pero ya no se engancha al suyo (puedes pausar o saltar bloques)"
+            className="chip-grupo-boton"
+            onClick={() => setMandosQuedada((m) => !m)}
+            aria-expanded={mandosQuedada}
+            title={quedada?.soyAnfitrion ? 'Mandos del anfitrión' : 'Opciones del grupo'}
           >
-            Soltarme
+            {mandosQuedada ? '✕' : '⚙️'}
           </button>
+          {mandosQuedada && (
+            <div className="chip-grupo-menu">
+              {quedada?.soyAnfitrion && (
+                <>
+                  {quedada.modo === 'juntos' ? (
+                    <button className="boton-secundario" onClick={quedada.onLibre} title="Cada uno con sus vatios, su peso y el rebufo">
+                      🏁 ¡Carrera libre!
+                    </button>
+                  ) : (
+                    <button className="boton-secundario" onClick={quedada.onReagrupar} title="Todos juntos otra vez, en el punto del que va en cabeza">
+                      🤝 Reagrupar
+                    </button>
+                  )}
+                  <button
+                    className={`boton-secundario ${quedada.suministros ? 'activo' : ''}`}
+                    aria-pressed={quedada.suministros}
+                    onClick={() => quedada.onSuministros(!quedada.suministros)}
+                    title="Geles, guayaba y paradas (solo cuentan en carrera libre)"
+                  >
+                    🍬 Suministros {quedada.suministros ? 'sí' : 'no'}
+                  </button>
+                  {quedada.otros.map((o) => (
+                    <button
+                      key={o.uid}
+                      className="boton-secundario"
+                      onClick={() => {
+                        quedada.onPasarMando(o.uid, o.nombre);
+                        setMandosQuedada(false);
+                      }}
+                      title="Él decide a partir de ahora: circuito, entreno, carrera libre…"
+                    >
+                      👑 Pasar el mando a {o.nombre}
+                    </button>
+                  ))}
+                </>
+              )}
+              {(juntos || suEntreno) && (
+                <button
+                  className="boton-secundario"
+                  onClick={() => {
+                    juntos?.onSoltar();
+                    suEntreno?.onSoltar();
+                    setMandosQuedada(false);
+                  }}
+                  title="Sigues desde donde vas, a tu ritmo y con tu entreno (puedes pausar o saltar bloques)"
+                >
+                  ✋ Soltarme
+                </button>
+              )}
+              {!quedada?.soyAnfitrion && !juntos && !suEntreno && <span className="detalle">Manda {quedada?.anfitrion}</span>}
+            </div>
+          )}
         </div>
-      )}
       </div>
       )}
         {entreno && (

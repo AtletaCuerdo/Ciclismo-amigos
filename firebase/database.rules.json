@@ -221,6 +221,21 @@
           "s": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
           },
+          "va": {
+            ".validate": "newData.hasChildren(['c', 's', 't'])",
+            "c": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "s": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          },
           "$otro": {
             ".validate": false
           }
@@ -265,6 +280,25 @@
             "$otro": {
               ".validate": false
             }
+          }
+        },
+        "intensidad": {
+          ".write": "auth != null && auth.provider !== 'anonymous' && newData.child('uid').val() === auth.uid",
+          ".validate": "newData.hasChildren(['v', 'para', 'uid', 't'])",
+          "v": {
+            ".validate": "newData.isNumber() && newData.val() >= 50 && newData.val() <= 150"
+          },
+          "para": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "t": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "$otro": {
+            ".validate": false
           }
         }
       }

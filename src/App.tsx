@@ -1186,6 +1186,12 @@ export default function App() {
   } else if (soyAnfitrion && salida.estado === 'dentro' && !heredadoRef.current) anfitrionHastaRef.current = Date.now();
   // Lo que se decide debe mantenerse unos segundos: un corte de conexión de un momento no cambia nada
   const decisionAnfitrionRef = useRef<{ clave: string; desde: number } | null>(null);
+  // El anfitrión manda y no cambia solo: si se va de la sala (un corte), se le esperan 3 minutos antes
+  // de que otro coja el mando. Al cambiar de circuito, el grupo va con él: él llega «trayendo el grupo»
+  // y coge el mando de la sala nueva; los que le siguen esperan a que llegue sin cogerlo ellos.
+  const ausenteRef = useRef<{ uid: string; desde: number } | null>(null);
+  const traigoGrupoRef = useRef<{ hasta: number; modo: 'juntos' | 'libre'; suministros: boolean } | null>(null);
+  const esperoAnfitrionRef = useRef<{ uid: string; hasta: number } | null>(null);
   useEffect(() => {
     const yo = salida.miUid;
     if (!enRecorrido || salida.estado !== 'dentro' || !yo) return;
@@ -1194,12 +1200,26 @@ export default function App() {
     if (!dentroDesdeRef.current || Date.now() - dentroDesdeRef.current < 4000) return;
     const q = salida.quedada;
     const solo = ids.every((u) => u === yo);
+    const ahora = Date.now();
+    const anfitrionAqui = !!q && ids.includes(q.anfitrion);
+    if (q && !anfitrionAqui) {
+      if (ausenteRef.current?.uid !== q.anfitrion) ausenteRef.current = { uid: q.anfitrion, desde: ahora };
+    } else ausenteRef.current = null;
+    const ausenteLargo = !!q && !anfitrionAqui && ahora - (ausenteRef.current?.desde ?? ahora) > 3 * 60000;
+    const traigo = traigoGrupoRef.current && ahora < traigoGrupoRef.current.hasta ? traigoGrupoRef.current : null;
+    const espero = esperoAnfitrionRef.current && ahora < esperoAnfitrionRef.current.hasta ? esperoAnfitrionRef.current : null;
     let nueva: boolean | null = null;
     let heredo = false;
-    if (creadorProgramadaRef.current && q?.anfitrion !== yo) nueva = !q || solo;
-    else if (!q || !ids.includes(q.anfitrion)) {
-      if (solo) nueva = true;
-      else if ([...ids].sort()[0] === yo) {
+    let base: { modo: 'juntos' | 'libre'; suministros: boolean } | undefined;
+    if (traigo && q?.anfitrion !== yo && !anfitrionAqui) {
+      // Llego de otro circuito con mi grupo: el mando de aquí es mío (sin esperar)
+      nueva = false;
+      base = traigo;
+    } else if (creadorProgramadaRef.current && q?.anfitrion !== yo) nueva = !q || solo;
+    else if (!q || !anfitrionAqui) {
+      if (espero) nueva = null; // mi anfitrión viene de camino
+      else if (solo) nueva = true;
+      else if ((!q || ausenteLargo) && [...ids].sort()[0] === yo) {
         nueva = false;
         heredo = !!q && q.anfitrion !== yo;
       }
@@ -1210,9 +1230,9 @@ export default function App() {
       decisionAnfitrionRef.current = null;
       return;
     }
-    // Salvo el creador de la salida programada, se espera a que la situación dure 6 s
+    // Salvo el creador de la salida programada y quien llega con su grupo, se espera a que dure 6 s
     const clave = `${nueva}|${q?.anfitrion ?? ''}`;
-    if (!creadorProgramadaRef.current) {
+    if (!creadorProgramadaRef.current && !base) {
       const d = decisionAnfitrionRef.current;
       if (!d || d.clave !== clave) {
         decisionAnfitrionRef.current = { clave, desde: Date.now() };
@@ -1224,9 +1244,45 @@ export default function App() {
     heredadoRef.current = heredo;
     intentoAnfitrionRef.current = Date.now();
     creadorProgramadaRef.current = false;
-    void salida.serAnfitrion(nueva);
+    if (base) traigoGrupoRef.current = null;
+    void salida.serAnfitrion(nueva, base);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enRecorrido, salida.estado, salida.miUid, salida.quedada, salida.ciclistas]);
+  const soyAnfitrionRef = useRef(false);
+  soyAnfitrionRef.current = soyAnfitrion && enQuedada;
+  const quedadaRef = useRef(quedada);
+  quedadaRef.current = quedada;
+  // El anfitrión se va a otro circuito: los que no se han soltado van con él (en su mismo punto)
+  const vaVistoRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (salida.estado !== 'dentro') vaVistoRef.current = null;
+  }, [salida.estado]);
+  useEffect(() => {
+    const q = quedada;
+    if (!q) return;
+    const t = q.va?.t ?? 0;
+    // Lo que ya estaba al entrar en la sala no cuenta
+    if (vaVistoRef.current === null) {
+      vaVistoRef.current = t;
+      return;
+    }
+    if (t === vaVistoRef.current || !q.va) return;
+    vaVistoRef.current = t;
+    if (q.anfitrion === salida.miUid || sueltoQuedada || q.va.c === circuitoId || !CIRCUITOS.some((c) => c.id === q.va!.c)) return;
+    esperoAnfitrionRef.current = { uid: q.anfitrion, hasta: Date.now() + 30000 };
+    // Donde estará él ahora (con lo que ha avanzado desde que lo anunció)
+    const pasado = Math.max(0, Math.min(10, (Date.now() - q.va.t) / 1000));
+    const punto = q.va.s + (velVirtualRef.current / 3.6) * pasado;
+    setAvisoQuedada(`🔀 Vamos con ${q.nombre} a ${circuitoPorId(q.va.c).nombre}`);
+    pasarACircuito(q.va.c, punto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!quedada, quedada?.va?.t]);
+  /** Paso el mando de la quedada a otro (y no lo reclamo después). */
+  const pasarMando = (uid: string, nombre: string) => {
+    anfitrionHastaRef.current = 0;
+    heredadoRef.current = true;
+    void salida.pasarMando(uid, nombre).then((ok) => ok && setAvisoQuedada(`👑 Ahora manda ${nombre}`));
+  };
   // Avisos para todos: carrera libre, reagrupados y suministros
   const [avisoQuedada, setAvisoQuedada] = useState<string | null>(null);
   useEffect(() => {
@@ -1678,8 +1734,9 @@ export default function App() {
     if (decididoGrupetasRef.current) return;
     decididoGrupetasRef.current = true;
     const hayMasGente = otrosCiclistas.length > 0;
-    // Solo en la salida, o sin grupetas creadas: las creo yo si tengo la casilla marcada
-    if ((!hayMasGente || !ficha) && grupetasAlEmpezar) {
+    // Solo en la salida, o sin grupetas creadas: las creo yo si tengo la casilla marcada (con más gente,
+    // solo el anfitrión: si no, cada uno pondría las suyas y saldrían repetidas)
+    if ((!hayMasGente || (!ficha && soyAnfitrionRef.current)) && grupetasAlEmpezar) {
       const inicio = posicionAhora();
       const lista = RITMOS_GRUPETA.map(({ pct }, i) => ({
         vatios: vatiosGrupeta(perfil.ftp, pct),
@@ -1701,7 +1758,10 @@ export default function App() {
   // Cada vez que cambia la ficha de la salida, todos ponen las mismas grupetas
   useEffect(() => {
     if (!enRecorrido || salida.estado !== 'dentro') return;
-    const sinCompartidas = botsRef.current.filter((b) => !b.sim && !b.lider?.sim);
+    // Con más gente, solo las grupetas compartidas de la sala (las mías propias saldrían repetidas)
+    const sinCompartidas = botsRef.current.filter(
+      (b) => !b.sim && !b.lider?.sim && (otrosCiclistas.length === 0 || !b.grupo || b.acompana || b.triatlon),
+    );
     // Solo si hay más gente rodando o si yo las quiero (si voy solo y sin la casilla, nada de grupetas viejas)
     const mostrar = ficha && (otrosCiclistas.length > 0 || grupetasAlEmpezar);
     botsRef.current = mostrar ? [...sinCompartidas, ...grupetasCompartidas(ficha.lista, ficha.t0)] : sinCompartidas;
@@ -1833,6 +1893,11 @@ export default function App() {
    * grabado sigue en la misma actividad; los tramos, el fantasma y las grupetas empiezan de nuevo.
    */
   const pasarACircuito = (id: string, sobra: number) => {
+    // Soy el anfitrión de una quedada: aviso al grupo (en la sala que dejo) para que venga conmigo
+    if (soyAnfitrionRef.current && quedadaRef.current) {
+      void salida.anunciarCambioCircuito(id, sobra);
+      traigoGrupoRef.current = { hasta: Date.now() + 60000, modo: quedadaRef.current.modo, suministros: quedadaRef.current.suministros };
+    }
     elegirCircuito(id);
     inicioCircuitoRef.current = { id, s: sobra };
     setAdelanto(sobra - grabacion.distanciaM);
@@ -1882,8 +1947,9 @@ export default function App() {
         return { hechas, faltan };
       })()
     : null;
-  // Pegado a otro («siempre juntos») no se gira: el ritmo y el camino los marca él
-  const proximoCruce = pegadoRef.current
+  // Pegado a otro («siempre juntos») no se gira: el ritmo y el camino los marca él. El anfitrión de la
+  // quedada sí (aunque vaya pegado): el grupo se viene con él
+  const proximoCruce = pegadoRef.current && !soyAnfitrionRef.current
     ? null
     : (CRUCES[circuitoId] ?? [])
         .map((c) => ({ cruce: c, metros: c.km * 1000 - enLaVuelta }))
@@ -2068,7 +2134,7 @@ export default function App() {
     if (!a) return;
     // Enganchado al entreno de un amigo: manda él (si no, el salto se desharía al momento)
     if (siguiendo) {
-      setAvisoQuedada(`🏋️ Vas con el entreno de ${siguiendo.nombre}: suéltate para saltar bloques`);
+      setAvisoQuedada(`🏋️ Los bloques los mueve ${siguiendo.nombre} (el que marca el entreno)`);
       return;
     }
     const ahoraS = grabacion.segundos;
@@ -2087,6 +2153,31 @@ export default function App() {
     );
   };
   const saltarCalentamiento = () => entrenoActivo && saltarHasta(finCalentamiento(entrenoActivo.tramos));
+  /**
+   * ⏮ Bloque atrás: vuelve al principio del bloque anterior (en la recuperación tras el 4.º de un 4×12,
+   * repite el de 12′: un 5.º sin cambiar de entreno). Lo hecho se queda; el entreno se alarga.
+   */
+  const bloqueAtras = () => {
+    const a = entrenoActivo;
+    if (!a) return;
+    if (siguiendo) {
+      setAvisoQuedada(`🏋️ Los bloques los mueve ${siguiendo.nombre} (el que marca el entreno)`);
+      return;
+    }
+    const ahora = grabacion.segundos;
+    const t = ahora - a.inicioS;
+    const k = a.tramos.findIndex((x) => t >= x.inicio && t < x.inicio + x.duracion);
+    const destino = k > 0 ? a.tramos[k - 1].inicio : 0;
+    const inicio = ahora - destino;
+    const cortesAntes = cortesRef.current.filter((c) => c < ahora);
+    const bloquesAntes = bloquesRef.current.flatMap(([i, d, w]): [number, number, number][] =>
+      i + d <= ahora ? [[i, d, w]] : i < ahora && ahora - i >= 30 ? [[i, ahora - i, w]] : [],
+    );
+    apuntarCortes(inicio, a.tramos);
+    cortesRef.current = [...cortesAntes, ahora, ...cortesRef.current.filter((c) => c > ahora)];
+    bloquesRef.current = [...bloquesAntes, ...bloquesRef.current.filter(([i]) => i >= ahora)];
+    setEntrenoActivo({ ...a, inicioS: inicio });
+  };
   /** Pasa al bloque siguiente (una serie que se hace eterna o un descanso demasiado largo). */
   const saltarBloque = () => {
     const a = entrenoActivo;
@@ -2127,6 +2218,13 @@ export default function App() {
   const [entrenoLider, setEntrenoLider] = useState<EntrenoPublicado | null>(null);
   /** Si ya llegó su entreno alguna vez (para saber cuándo lo ha dejado). */
   const recibidoLiderRef = useRef(false);
+  /** Desde cuándo no llega su entreno (0: sí llega) y si ya lo he estado siguiendo. */
+  const nuloDesdeRef = useRef(0);
+  const seguirDesdeRef = useRef(false);
+  useEffect(() => {
+    nuloDesdeRef.current = 0;
+    seguirDesdeRef.current = false;
+  }, [siguiendo?.uid]);
   useEffect(() => {
     setEntrenoLider(null);
     recibidoLiderRef.current = false;
@@ -2144,13 +2242,18 @@ export default function App() {
     if (!siguiendo || !enRecorrido) return;
     const e = entrenoLider;
     if (!e) {
-      // Lo ha terminado o se ha ido: sigo yo con el entreno donde estaba
-      if (recibidoLiderRef.current) {
-        setAvisoQuedada(`🏋️ ${siguiendo.nombre} ya no está con el entreno: sigues tú solo`);
-        setSiguiendo(null);
+      // Lo ha terminado o se ha ido: sigo yo con el entreno donde estaba (tras 45 s: al cambiar de
+      // circuito hay un momento en que no está en ninguna sala)
+      if (recibidoLiderRef.current || seguirDesdeRef.current) {
+        nuloDesdeRef.current ||= Date.now();
+        if (Date.now() - nuloDesdeRef.current > 45000) {
+          setAvisoQuedada(`🏋️ ${siguiendo.nombre} ya no está con el entreno: sigues tú solo`);
+          setSiguiendo(null);
+        }
       }
       return;
     }
+    nuloDesdeRef.current = 0;
     recibidoLiderRef.current = true;
     const ahora = grabacion.segundos;
     const posL = posicionLider(e);
@@ -2181,14 +2284,34 @@ export default function App() {
       apuntarEnSesion(entreno);
       setEntrenoActivo({ entreno, tramos, total: duracionTotal(tramos), inicioS: inicio });
       setIntensidad(e.int);
+      seguirDesdeRef.current = true;
       setAvisoQuedada(`🏋️ Entreno de ${siguiendo.nombre}: «${entreno.nombre}», a la vez y a tu FTP`);
       return;
     }
+    seguirDesdeRef.current = true;
     // Mismo entreno: si nos hemos separado más de 2 s (pausa, bloque saltado…), me engancho otra vez
     if (Math.abs(ahora - a.inicioS - posL) > 2) setEntrenoActivo({ ...a, inicioS: Math.round(ahora - posL) });
     if (intensidad !== e.int) setIntensidad(e.int);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siguiendo, enRecorrido, entrenoLider, grabacion.segundos, relojSeguir]);
+
+  // Alguien que hace mi entreno cambia la intensidad: se aplica a mí (y, al publicarla, a todos)
+  const intensidadVistaRef = useRef<number | null>(null);
+  useEffect(() => {
+    intensidadVistaRef.current = null;
+    if (!enRecorrido || salida.estado !== 'dentro') return;
+    return salida.escucharIntensidad((x) => {
+      const antes = intensidadVistaRef.current;
+      intensidadVistaRef.current = x?.t ?? 0;
+      // La que ya estaba al entrar no cuenta
+      if (antes === null || !x || x.t === antes || x.para !== salida.miUid || x.uid === salida.miUid) return;
+      if (!entrenoActivoRef.current) return;
+      setIntensidad(x.v);
+      const quien = salida.ciclistas.find((c) => c.uid === x.uid)?.nombre ?? 'Un compañero';
+      setAvisoQuedada(`💪 ${quien} ha puesto la intensidad al ${x.v} %`);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enRecorrido, salida.estado, salida.miUid]);
 
   // Publicar mi entreno en la sala (para que se unan a él): al cambiar algo y cada 30 s
   const publicadoRef = useRef<{ clave: string; pos: number; t: number } | null>(null);
@@ -3280,6 +3403,8 @@ export default function App() {
                     onLibre: () => void salida.cambiarQuedada({ modo: 'libre' }),
                     onReagrupar: reagruparQuedada,
                     onSuministros: (si: boolean) => void salida.cambiarQuedada({ suministros: si }),
+                    otros: presentes.filter((c) => c.uid !== salida.miUid).map((c) => ({ uid: c.uid, nombre: c.nombre })),
+                    onPasarMando: pasarMando,
                   }
                 : null
             }
@@ -3382,10 +3507,13 @@ export default function App() {
                     ftp: perfil.ftp,
                     erg: hayErg,
                     intensidad,
-                    onIntensidad: (delta: number) =>
-                      siguiendo
-                        ? setAvisoQuedada(`🏋️ Vas con el entreno de ${siguiendo.nombre}: la intensidad la marca él (suéltate para cambiarla)`)
-                        : setIntensidad((v) => Math.max(50, Math.min(150, v + delta))),
+                    onIntensidad: (delta: number) => {
+                      const v = Math.max(50, Math.min(150, intensidad + delta));
+                      // Con el entreno de un amigo: se la cambio a él (y así a todo el grupo)
+                      if (siguiendo) void salida.pedirIntensidad(siguiendo.uid, v);
+                      setIntensidad(v);
+                    },
+                    onBloqueAtras: bloqueAtras,
                     calentamientoS: finCalentamiento(entrenoActivo.tramos),
                     onSaltarCalentamiento: saltarCalentamiento,
                     onSaltarBloque: saltarBloque,

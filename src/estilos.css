@@ -5385,20 +5385,66 @@ a.boton-secundario {
   min-height: 36px;
 }
 
-/* Quedada y «juntos», apilados en una sola columna en el centro (antes cada uno con su propia altura y se pisaban) */
+/* Grupo (anfitrión, «juntos», su entreno): una etiqueta pequeña arriba a la derecha, fuera del centro
+   (antes eran tres franjas en el centro que tapaban el cronómetro de las subidas y metas volantes) */
 .barra-grupo {
   position: absolute;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: 6px;
   width: max-content;
-  max-width: calc(100% - 32px);
+  max-width: min(420px, calc(100% - 32px));
   pointer-events: none;
+}
+.chip-grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.chip-grupo.abierto {
+  border-radius: 14px;
+  padding: 6px 6px 6px 10px;
+}
+.chip-grupo-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 300px;
+}
+.chip-grupo-boton {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.chip-grupo-menu {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.chip-grupo-menu .boton-secundario {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
 }
 .barra-grupo > * {
   pointer-events: auto;
@@ -5474,7 +5520,14 @@ a.boton-secundario {
   .barra-grupo {
     position: fixed;
     top: auto;
+    right: 8px;
     bottom: calc(max(6px, env(safe-area-inset-bottom)) + 58px);
+  }
+  .chip-grupo {
+    font-size: 12px;
+  }
+  .chip-grupo-texto {
+    max-width: 200px;
   }
   .panel-quedada {
     font-size: 12px;

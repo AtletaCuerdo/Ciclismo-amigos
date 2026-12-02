@@ -4,7 +4,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Entreno, EntrenoGuardado } from '../entrenamiento/tipos';
-import { formatearTiempo } from './Metrica';
 import {
   cambiarAutoSubida,
   conectarStrava,
@@ -176,15 +175,15 @@ export function BotonStrava({ id, obtener, nombre, descripcion, auto = false }: 
   );
 }
 
-/** Nombre y descripción de la actividad en Strava. */
+/**
+ * Nombre y descripción de la actividad en Strava: el título es el nombre del entreno (el de la
+ * biblioteca) y debajo «Entrenamiento realizado con app RideCrew», o «Beluquedada en RideCrew» si
+ * se rodó con algún amigo. Rodando libre, «Rodaje virtual · N km».
+ */
 export function textosStrava(e: EntrenoGuardado, nombreEntreno?: string) {
   const r = e.resumen;
   const km = (r.distanciaM / 1000).toFixed(1).replace('.', ',');
-  const nombre = nombreEntreno ? `${nombreEntreno} · rodillo` : `Rodaje virtual · ${km} km`;
-  const partes = [`${km} km`];
-  if (r.desnivelM > 0) partes.push(`${Math.round(r.desnivelM)} m de desnivel`);
-  if (r.segundosRueda) partes.push(`🌬️ ${formatearTiempo(r.segundosRueda)} a rueda`);
-  if (r.potenciaMedia !== undefined) partes.push(`${Math.round(r.potenciaMedia)} W de media${r.potenciaEstimada ? ' (estimada)' : ''}`);
-  const descripcion = `${nombreEntreno ? `Entrenamiento «${nombreEntreno}». ` : ''}${partes.join(' · ')}. Rodado en rodillo con RideCrew.`;
+  const nombre = nombreEntreno ? nombreEntreno : `Rodaje virtual · ${km} km`;
+  const descripcion = r.companeros?.length ? 'Beluquedada en RideCrew' : 'Entrenamiento realizado con app RideCrew';
   return { nombre, descripcion };
 }
