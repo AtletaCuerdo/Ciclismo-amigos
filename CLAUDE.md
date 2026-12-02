@@ -575,9 +575,10 @@ de Firebase es solo de esa conversación: en otra hay que volver a entrar. Datos
   caían rodillo (Suito) y banda en el iPad. A Jesús (iPad + Redmi Buds 4 Pro) nunca le pasó. Preguntado: modelo de iPad,
   ¿auriculares/altavoz Bluetooth o altavoz del iPad?, ¿la web volvía al inicio o solo sensores en blanco? Prueba: radio por
   el altavoz del iPad. Posible arreglo si hace falta: un solo reproductor en iOS (hoy hay dos y se solapan un instante).
-- **Comprobar el consumo de Firebase el 02-12-2026** (Jesús lo pidió; hay un recordatorio programado): captura de Realtime
-  Database → Uso. Antes de los arreglos del 26-11: **203 MB de descarga en 7 días** (+235 % sobre la semana anterior),
-  6,44 MB guardados, plan Spark (10 GB/mes). Si ha bajado, apuntarlo; si no, buscar qué más descarga.
+- **Consumo de Firebase (02-12-2026):** captura de Uso del ciclo de facturación de diciembre (empezó el 01-12): **3,1 MB
+  de descarga** en ~1-2 días (antes de los arreglos del 26-11: 203 MB en 7 días, ~29 MB/día) → ~90 % menos. 8,5 MB
+  guardados (antes 6,44), 1/100 conexiones, carga 2 %, 6,9 K autorizaciones de reglas y **100 rechazos** (sin mirar aún qué
+  lectura o escritura rechazan las reglas). Confirmar con una semana entera de datos (~09-12).
 - **Elite Turbo Muin** (25-11, amigo nuevo): rodillo de fluido sin palanca ni control (el apaño de la palanca 1-8 es del
   Novo Force de Aitor, magnético: no sirve aquí). Hace falta un sensor: Misuro B+ (vatios con la curva de Elite; en
   ordenador/Android sale en «Potenciómetro»; en iPhone/iPad, con «Ver todos», sin probar) o, mejor y más barato, un sensor
