@@ -564,6 +564,12 @@ Jesús; red del entorno abierta a auth.firebase.tools, Google y la base de datos
 ciclismo-amigos-default-rtdb`; `firebase_get_security_rules` da «Invalid URL» por la instancia europe-west1). La sesión
 de Firebase es solo de esa conversación: en otra hay que volver a entrar. Datos de los amigos: solo si Jesús lo pide.
 
+02-12: los «Rechazos» de las reglas en Uso (100 de 6,9 K) eran sobre todo `esAdmin` (admin.ts): para saber si era el
+administrador, cada ciclista intentaba leer `fichas` y las reglas le decían que no (uno por apertura). Ahora compara con
+`UID_ADMIN` y, si no, lee `admins/{uid}` (cada uno puede leer el suyo): sin rechazos. Quedan los de las limpiezas a la vez
+(dos aparatos borran el mismo mensaje viejo del chat o la misma salida programada caducada: el segundo es «no»). Sin
+reglas nuevas. Recordatorio el 09-12 para la captura de Uso de una semana entera.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

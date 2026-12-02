@@ -84,16 +84,21 @@ async function enviarATricoach(idToken: string, ficha: Record<string, unknown>) 
   }
 }
 
+/** uid del administrador (el mismo que va escrito en las reglas de Firebase; no es secreto). */
+const UID_ADMIN = '1WbWzGi0H6fmFUTyMspm5UGL3pU2';
+
 /**
- * ¿Es esta cuenta la del administrador? Lo deciden las reglas: si deja leer todas las fichas,
- * sí (el administrador está escrito en las reglas o en `admins/{uid}`). Sin permiso, no.
+ * ¿Es esta cuenta la del administrador? La suya (`UID_ADMIN`) o una con `admins/{uid}: true` puesto a
+ * mano en la consola (cada uno puede leer el suyo). Antes se probaba a leer todas las fichas y a
+ * cada ciclista que abría la web las reglas le decían que no: ensuciaba los «Rechazos» de Firebase.
+ * Lo que de verdad protege los datos siguen siendo las reglas.
  */
 export async function esAdmin(uid: string) {
   try {
     const { fb } = await cargarFirebase();
     if (fb.auth.currentUser?.uid !== uid) return false;
-    await fb.get(fb.ref(fb.db, 'fichas'));
-    return true;
+    if (uid === UID_ADMIN) return true;
+    return (await fb.get(fb.ref(fb.db, `admins/${uid}`))).val() === true;
   } catch {
     return false;
   }
