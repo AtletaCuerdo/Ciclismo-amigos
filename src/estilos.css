@@ -5513,3 +5513,11 @@ a.boton-secundario {
   font-size: 12px;
   color: #fca5a5;
 }
+
+/* Gráficos nuevos: acceso al vestuario 3D desde «Tu ciclista» */
+.aviso-vestuario {
+  margin-bottom: 18px;
+}
+.aviso-vestuario .boton-principal {
+  width: 100%;
+}

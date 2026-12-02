@@ -1,0 +1,32 @@
+/* Vestuario de los gráficos nuevos (el panel lo crea vestuario.ts; el lienzo, VestuarioNuevo.tsx). */
+#vestuario { display: none; }
+.en-vestuario #vestuario { z-index: 1001; font-family: system-ui, sans-serif; text-align: left; position: fixed; right: 0; top: 0; bottom: 0; width: 360px; display: flex; flex-direction: column;
+  background: #faf8f4; color: #26304a; box-shadow: -8px 0 30px rgba(0,0,0,.12); }
+#vestuario button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+#vestuario nav { display: flex; overflow-x: auto; padding: 14px 10px 0; gap: 2px; border-bottom: 1px solid #ddd8cf; flex: none; }
+#vestuario nav button { padding: 10px 8px; font-size: 14px; font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; opacity: .65; }
+#vestuario nav button.si { opacity: 1; border-color: #8fb7a2; }
+#vestuario .cuerpo { flex: 1; overflow-y: auto; padding: 14px; -webkit-overflow-scrolling: touch; }
+#vestuario h3 { margin: 16px 2px 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
+#vestuario h3:first-child { margin-top: 2px; }
+#vestuario .fichas { display: grid; gap: 8px; }
+#vestuario .dos { grid-template-columns: 1fr 1fr; }
+#vestuario .tres { grid-template-columns: 1fr 1fr 1fr; margin-bottom: 10px; }
+#vestuario .ficha { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; padding: 11px 12px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #e2ddd3; min-height: 44px; }
+#vestuario .ficha b { font-size: 14px; font-weight: 600; line-height: 1.2; }
+#vestuario .ficha i { font-size: 12px; font-style: normal; opacity: .6; }
+#vestuario .ficha.si { box-shadow: inset 0 0 0 3px #8fb7a2; }
+#vestuario .mini canvas { display: block; width: 100%; border-radius: 6px; margin-bottom: 4px; }
+#vestuario .mini { width: 100%; }
+#vestuario .colores { display: flex; flex-wrap: wrap; gap: 9px; }
+#vestuario .color { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+#vestuario .color.si { outline: 3px solid #8fb7a2; outline-offset: 2px; }
+#vestuario footer { display: flex; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #ddd8cf; flex: none; }
+#vestuario footer button { padding: 13px 14px; border-radius: 12px; font-size: 15px; font-weight: 600; background: #ece7de; }
+#vestuario footer .principal { flex: 1; background: #26304a; color: #fff; }
+@media (max-width: 760px) { .en-vestuario #vestuario { top: auto; left: 0; width: auto; height: 44%; border-radius: 18px 18px 0 0; } }
+
+#vestuario.montando::before { content: 'Montando…'; position: absolute; left: 50%; top: -14px; transform: translate(-50%,-100%); padding: 8px 16px; border-radius: 99px; background: #26304a; color: #fff; font-size: 14px; }
+@media (min-width: 761px) { #vestuario.montando::before { left: -16px; top: 24px; transform: translateX(-100%); } }
+#vestuario .marca { align-items: center; justify-content: center; }
+#vestuario .nota { margin: 18px 2px; font-size: 14px; line-height: 1.45; opacity: .75; }

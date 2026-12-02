@@ -5,6 +5,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { colorPulso, guardarCalidad, type Avatar, type Calidad } from '../recorrido/avatar';
 import { EscenaRecorrido, type DatosYo, type OtroCiclista, type VistaCamara } from '../recorrido/escena';
+import type { Graficos } from '../recorrido/graficos';
+
+/** Lo que el recorrido le pide a la escena 3D: lo cumplen la clásica y la de los gráficos nuevos. */
+type Escena3D = Pick<
+  EscenaRecorrido,
+  'girarEnCruce' | 'irAlArcen' | 'actualizarOtros' | 'ponerMiDorsal' | 'miComer' | 'ponerMiEmoji' | 'cambiarMiAvatar' | 'destruir' | 'vistaCamara' | 'onContextoPerdido'
+>;
 import {
   ALTITUD_MAX,
   ALTITUD_MIN,
@@ -54,6 +61,8 @@ export interface DatosHud extends DatosYo {
 interface Props {
   avatar: Avatar;
   calidad: Calidad;
+  /** Gráficos clásicos o nuevos (Taller 3D); si los nuevos fallan, se pasa solo a los clásicos. */
+  graficos?: Graficos;
   leerYo: () => DatosHud;
   otros: OtroCiclista[];
   grabacion: {
@@ -481,6 +490,7 @@ export default function VistaRecorrido({
   velodromo,
   avatar,
   calidad,
+  graficos = 'clasicos',
   leerYo,
   otros,
   grabacion,
@@ -541,7 +551,7 @@ export default function VistaRecorrido({
   }, [menuBots]);
   const acabado = entreno !== null && entreno.segundos >= entreno.total;
   const contenedor = useRef<HTMLDivElement>(null);
-  const escena = useRef<EscenaRecorrido | null>(null);
+  const escena = useRef<Escena3D | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const leerRef = useRef(leerYo);
@@ -552,13 +562,25 @@ export default function VistaRecorrido({
   const [reinicios, setReinicios] = useState(0);
   const [aviso, setAviso] = useState<string | null>(null);
   const calidadActual: Calidad = reinicios > 0 ? 'media' : calidad;
+  // Si los gráficos nuevos no se pueden preparar en este dispositivo, se sigue con los clásicos
+  const [nuevosFallan, setNuevosFallan] = useState(false);
+  const nuevos = graficos === 'nuevos' && !nuevosFallan;
 
   // Crear la escena (generar el mundo tarda un momento); se recrea tras perder el 3D
   useEffect(() => {
     setCargando(true);
-    const id = setTimeout(() => {
+    let vivo = true;
+    const id = setTimeout(async () => {
       try {
-        const e = new EscenaRecorrido(contenedor.current!, avatarRef.current, () => leerRef.current(), calidadActual);
+        let e: Escena3D;
+        if (nuevos) {
+          // Los gráficos nuevos van en su propio trozo de código: solo se descargan si se usan
+          const { EscenaNueva } = await import('../mundo3d/escena');
+          if (!vivo) return;
+          const n = new EscenaNueva(contenedor.current!, avatarRef.current, () => leerRef.current(), calidadActual);
+          n.onFallo = () => setNuevosFallan(true);
+          e = n;
+        } else e = new EscenaRecorrido(contenedor.current!, avatarRef.current, () => leerRef.current(), calidadActual);
         e.onContextoPerdido = () => {
           if (reinicios >= 3) {
             setError('el dispositivo se ha quedado sin memoria gráfica varias veces. Cierra otras pestañas o apps y vuelve a entrar.');
@@ -574,6 +596,12 @@ export default function VistaRecorrido({
         // Solo en desarrollo: para inspeccionar la escena desde la consola
         if (import.meta.env.DEV) Object.assign(window, { __escena: e });
       } catch (e) {
+        if (!vivo) return;
+        if (nuevos) {
+          console.warn('No se pudieron usar los gráficos nuevos: se pasa a los clásicos', e);
+          setNuevosFallan(true);
+          return;
+        }
         // Suele pasar si el sistema aún no ha liberado el 3D anterior: se reintenta un poco después
         console.warn('No se pudo crear la escena', e);
         if (reinicios < 3) {
@@ -585,12 +613,13 @@ export default function VistaRecorrido({
       setCargando(false);
     }, reinicios > 0 ? 1500 : 50); // tras un corte, dar tiempo a que se libere la memoria
     return () => {
+      vivo = false;
       clearTimeout(id);
       escena.current?.destruir();
       escena.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reinicios]);
+  }, [reinicios, nuevos]);
 
   // El aviso de reinicio desaparece solo
   useEffect(() => {

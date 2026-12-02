@@ -12,6 +12,14 @@ export type Peinado = 'calvo' | 'rapado' | 'corto' | 'largo' | 'monos';
 export type Casco = 'ruta' | 'aero' | 'clasico' | 'gorra';
 
 export interface Avatar {
+  /**
+   * Solo los gráficos nuevos (src/mundo3d): personaje especial, equipación dibujada y cascos que los clásicos
+   * no tienen. Los gráficos clásicos no los leen; no se envían a la salida en grupo hasta que las reglas de
+   * Firebase los admitan (ver escribirAvatar en useSalida.ts).
+   */
+  especie?: 'beluga';
+  equipacion?: string;
+  cascoNuevo?: 'aeroRuta';
   maillot: string; // colores en formato #rrggbb
   franja: string;
   culotte: string;
@@ -181,6 +189,9 @@ export function normalizarAvatar(a: unknown): Avatar | null {
     modelo,
     ruedas,
     marca: MARCAS.some((m) => m.id === o.marca) ? (o.marca as string) : 'amigos',
+    ...(o.especie === 'beluga' ? { especie: 'beluga' as const } : {}),
+    ...(typeof o.equipacion === 'string' && /^[a-zA-Z0-9]{1,30}$/.test(o.equipacion) ? { equipacion: o.equipacion } : {}),
+    ...(o.cascoNuevo === 'aeroRuta' ? { cascoNuevo: 'aeroRuta' as const } : {}),
   };
 }
 
