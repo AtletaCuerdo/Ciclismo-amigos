@@ -587,6 +587,16 @@ anteriores comprobada) y verificadas: iguales a las del proyecto. Confirmado por
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 
 ### Próximos pasos
+- **Grupo con anfitrión (02-12, ACORDADO, sin empezar; Jesús va a mandar antes unas fotos del móvil):** sesión con Dani:
+  al cambiar Jesús de circuito, Dani se quedó (salas distintas → «sigues tú solo» y dejó de seguir el entreno); al volver y
+  repetir el 4×12 no le llegó; el anfitrión saltaba de uno a otro al salir y entrar de salas. Decidido: 1) el anfitrión
+  (el primero que rueda) no cambia solo; solo si se va de verdad (varios minutos) o con un botón «pasar el mando»; 2) el
+  grupo entero (también quien rueda con su propio entreno) va con el anfitrión en cruces y cambios de circuito en meta,
+  salvo quien pulse «Soltarme»; 3) si el anfitrión cambia de entreno, cambia a quien hace el suyo (los que llevan el suyo
+  propio lo conservan); 4) intensidad +/−: cualquiera la cambia para todos (ya pasa y le gusta: «así nos puteamos»);
+  5) «Saltar bloque» y el nuevo «⏮ Bloque atrás» (al principio del bloque anterior: repetir el 12′ para hacer 5×12) solo
+  los pulsa el anfitrión y mueven a todo el grupo. Idea técnica: nodo del grupo por uid del anfitrión, independiente de la
+  sala (circuito, punto, entreno, modo); reglas nuevas, las sube Claude con firebase-tools.
 - **José (29-11, pendiente de sus respuestas):** 1) «cada ~30 s se pone dura»: sospecha principal, la 〰️ horquilla puesta
   sin saberlo (`rodillos.horquilla` se queda guardada en el aparato; sube y baja cada ~18 s). Descartado: sesión abierta de
   Jesús (no la había) y fallo general (Juanillo rodó bien). Preguntado: ¿sale «〰️ Horquilla ±N W»?, ¿qué entreno?, captura
