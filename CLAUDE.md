@@ -580,7 +580,8 @@ engancha a él si se separan > 2 s: si el amigo pausa o salta, se ajusta; si yo 
 su FTP con la intensidad del amigo; saltar bloques e intensidad, bloqueados mientras se sigue (aviso). Panel
 «🏋️ Entreno de X · Soltarme». Si el amigo termina o se va, sigo solo. Lo hecho antes de unirme no cuenta en mis vueltas ni
 bloques. Probado: reglas en el emulador (11 casos) y dos cuentas en el navegador (Beto entra en el minuto 10 de Ana; Ana salta
-bloque y Beto la sigue). **Necesita las reglas nuevas pegadas** (sin ellas, la web sigue igual y el botón no sale).
+bloque y Beto la sigue). Reglas subidas por mí a Firebase el 02-12 (`firebase-tools deploy --only database`; copia de las
+anteriores comprobada) y verificadas: iguales a las del proyecto.
 
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
