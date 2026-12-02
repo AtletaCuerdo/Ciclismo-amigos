@@ -63,7 +63,24 @@ export interface Ciclista {
   vp?: number;
   /** Quedada: se ha soltado del grupo (rueda por su cuenta hasta que el anfitrión reagrupe). */
   suelto?: boolean;
+  /** Nombre del entrenamiento que está haciendo (para unirse a él desde «Amigos rodando ahora»). */
+  en?: string;
   t: number; // hora del servidor (ms)
+}
+
+/**
+ * «Su entreno»: el entrenamiento que hace un ciclista, para que otro lo haga con él a la vez
+ * (`salas/{sala}/entrenos/{uid}`). `pos` es el segundo del entreno en el que iba a la hora `t` (del
+ * servidor); si `corre`, sigue avanzando. Cada uno va a su FTP, con la misma intensidad (`int`, %).
+ */
+export interface EntrenoPublicado {
+  /** El entrenamiento en JSON (nombre, categoría, bloques…). */
+  def: string;
+  id: string;
+  pos: number;
+  corre: boolean;
+  int: number;
+  t: number;
 }
 
 /**
@@ -91,6 +108,8 @@ export interface MisDatos {
   exige?: number;
   vp?: number;
   suelto?: boolean;
+  /** Nombre del entreno que hago (o nada en rodar libre). */
+  en?: string | null;
 }
 
 export interface Mensaje {
@@ -206,6 +225,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
       // Se quita el nivel (y los datos de la quedada) si las reglas de Firebase aún no lo admiten
       let mandarNivel = true;
       let mandarQuedada = true;
+      // Y el nombre del entreno si aún no están pegadas las reglas de «su entreno»
+      let mandarEntreno = true;
       // Construye mi nodo completo (RTDB no admite undefined: se omite)
       const miNodo = () => {
         const d = leerRef.current();
@@ -221,6 +242,7 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
         if (d.exige !== undefined) nodo.exige = Math.round(Math.max(0, Math.min(3, d.exige)) * 1000) / 1000;
         if (mandarQuedada && d.vp !== undefined) nodo.vp = Math.round(Math.max(0, Math.min(150, d.vp)) * 10) / 10;
         if (mandarQuedada && d.suelto) nodo.suelto = true;
+        if (mandarEntreno && d.en) nodo.en = d.en.slice(0, 60);
         const nivel = leerMiNivel();
         if (mandarNivel && nivel) nodo.nivel = nivel;
         return nodo;
@@ -231,8 +253,9 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
             await fb.set(miRef, miNodo());
             return;
           } catch (e) {
-            // Primero sin los datos de la quedada y luego sin el nivel (reglas antiguas)
-            if (mandarQuedada) mandarQuedada = false;
+            // Primero sin el entreno, luego sin los datos de la quedada y luego sin el nivel (reglas antiguas)
+            if (mandarEntreno) mandarEntreno = false;
+            else if (mandarQuedada) mandarQuedada = false;
             else if (mandarNivel) mandarNivel = false;
             else throw e;
           }
@@ -404,6 +427,10 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     s.cancelar.forEach((c) => c());
     const miRef = s.fb.ref(s.fb.db, `salas/${s.sala}/ciclistas/${s.uid}`);
     const miAvatarRef = s.fb.ref(s.fb.db, `salas/${s.sala}/avatares/${s.uid}`);
+    const miEntrenoRef = s.fb.ref(s.fb.db, `salas/${s.sala}/entrenos/${s.uid}`);
+    entrenoPublicado.current = null;
+    void s.fb.onDisconnect(miEntrenoRef).cancel().catch(() => undefined);
+    void s.fb.remove(miEntrenoRef).catch(() => undefined);
     try {
       await s.fb.onDisconnect(miRef).cancel();
       await s.fb.remove(miRef);
@@ -444,6 +471,56 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     } catch {
       return false;
     }
+  };
+
+  /** ¿Hay algo publicado en `entrenos/{yo}`? (para no borrarlo una y otra vez) */
+  const entrenoPublicado = useRef<string | null>(null);
+
+  /**
+   * Publica el entreno que hago (con `def` solo cuando cambia de entreno) o lo quita (null). Si las
+   * reglas aún no lo admiten, no pasa nada: simplemente nadie podrá unirse a él.
+   */
+  const publicarEntreno = async (e: Omit<EntrenoPublicado, 't'> | null) => {
+    const s = sesion.current;
+    if (!s) return false;
+    const ref = s.fb.ref(s.fb.db, `salas/${s.sala}/entrenos/${s.uid}`);
+    try {
+      if (!e) {
+        if (entrenoPublicado.current !== null) {
+          entrenoPublicado.current = null;
+          await s.fb.remove(ref);
+        }
+        return true;
+      }
+      const datos = { pos: Math.round(Math.max(-60, Math.min(86400, e.pos))), corre: e.corre, int: Math.round(e.int), t: s.fb.serverTimestamp() };
+      if (entrenoPublicado.current === e.id) await s.fb.update(ref, datos);
+      else {
+        await s.fb.onDisconnect(ref).remove();
+        await s.fb.set(ref, { def: e.def, id: e.id.slice(0, 80), ...datos });
+        entrenoPublicado.current = e.id;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** Escucha el entreno que publica `uid` en mi sala (null si no hace ninguno). Devuelve cómo dejar de escuchar. */
+  const escucharEntreno = (uid: string, cb: (e: EntrenoPublicado | null) => void) => {
+    const s = sesion.current;
+    if (!s) return () => undefined;
+    return s.fb.onValue(
+      s.fb.ref(s.fb.db, `salas/${s.sala}/entrenos/${uid}`),
+      (snap) => {
+        const v = snap.val();
+        cb(
+          v && typeof v.def === 'string' && typeof v.id === 'string' && typeof v.pos === 'number'
+            ? { def: v.def, id: v.id, pos: v.pos, corre: v.corre === true, int: Number(v.int) || 100, t: Number(v.t) || 0 }
+            : null,
+        );
+      },
+      () => cb(null),
+    );
   };
 
   /** Quedada (solo el anfitrión): cambia el modo (con el punto de reagrupar) o los suministros. */
@@ -577,6 +654,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     quedada,
     serAnfitrion,
     cambiarQuedada,
+    publicarEntreno,
+    escucharEntreno,
     unirse,
     salir,
   };

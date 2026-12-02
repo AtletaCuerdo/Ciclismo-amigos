@@ -570,6 +570,18 @@ administrador, cada ciclista intentaba leer `fichas` y las reglas le decían que
 (dos aparatos borran el mismo mensaje viejo del chat o la misma salida programada caducada: el segundo es «no»). Sin
 reglas nuevas. Recordatorio el 09-12 para la captura de Uso de una semana entera.
 
+02-12 (2): **🏋️ Su entreno** (idea de Jesús): tercera forma de unirse desde «Amigos rodando ahora» (además de «A su
+lado» y «Siempre juntos»), solo si el amigo hace un entreno (`en` = nombre del entreno en su nodo de `ciclistas`). Quien
+hace un entreno lo publica en `salas/{sala}/entrenos/{uid}` = { def (JSON del entreno), id, pos (segundo del entreno), corre,
+int (intensidad %), t } (`publicarEntreno` en useSalida; `def` solo al cambiar de entreno; `pos` al pausar, saltar, cambiar
+intensidad y cada 30 s; onDisconnect lo borra). Quien se une (`siguiendo` en App, `rodarJuntoA(…, 'entreno')`) aparece a su
+lado, carga el entreno (`validar` de compartidos.ts) en el mismo punto (`posicionLider`) y cada segundo (`relojSeguir`) se
+engancha a él si se separan > 2 s: si el amigo pausa o salta, se ajusta; si yo pauso, al seguir vuelvo a su punto. Cada uno a
+su FTP con la intensidad del amigo; saltar bloques e intensidad, bloqueados mientras se sigue (aviso). Panel
+«🏋️ Entreno de X · Soltarme». Si el amigo termina o se va, sigo solo. Lo hecho antes de unirme no cuenta en mis vueltas ni
+bloques. Probado: reglas en el emulador (11 casos) y dos cuentas en el navegador (Beto entra en el minuto 10 de Ana; Ana salta
+bloque y Beto la sigue). **Necesita las reglas nuevas pegadas** (sin ellas, la web sigue igual y el botón no sale).
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

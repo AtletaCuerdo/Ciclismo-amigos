@@ -42,6 +42,9 @@
             "suelto": {
               ".validate": "newData.isBoolean()"
             },
+            "en": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+            },
             "$otro": {
               ".validate": false
             }
@@ -228,6 +231,33 @@
             ".validate": "newData.hasChildren(['e', 't'])",
             "e": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          }
+        },
+        "entrenos": {
+          "$uid": {
+            ".write": "auth != null && auth.provider !== 'anonymous' && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['def', 'id', 'pos', 'corre', 'int', 't'])",
+            "def": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000"
+            },
+            "id": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+            },
+            "pos": {
+              ".validate": "newData.isNumber() && newData.val() >= -60 && newData.val() <= 86400"
+            },
+            "corre": {
+              ".validate": "newData.isBoolean()"
+            },
+            "int": {
+              ".validate": "newData.isNumber() && newData.val() >= 50 && newData.val() <= 150"
             },
             "t": {
               ".validate": "newData.isNumber() && newData.val() <= now"

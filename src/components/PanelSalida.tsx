@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Ciclista } from '../multijugador/useSalida';
+import type { ModoJunto } from '../App';
 import { CIRCUITOS, longitudDe } from '../recorrido/circuitos';
 import { conNivel, leerMiNivel } from '../entrenamiento/nivelPublico';
 
@@ -12,9 +13,10 @@ interface Props {
   onCambiarNombre: (nombre: string) => void;
   /**
    * Entrar en el recorrido junto a ese amigo: «a su lado» (cada uno a su ritmo, con rebufo si
-   * te pones detrás) o «siempre juntos» (os movéis a la vez, al ritmo del entreno más exigente).
+   * te pones detrás), «siempre juntos» (os movéis a la vez, al ritmo del entreno más exigente) o
+   * «su entreno» (a su lado, haciendo su mismo entreno a la vez, cada uno a su FTP).
    */
-  onRodarJunto: (uid: string, sala: string | undefined, siempreJuntos: boolean) => void;
+  onRodarJunto: (uid: string, sala: string | undefined, modo: ModoJunto) => void;
 }
 
 const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
@@ -53,8 +55,9 @@ export function PanelSalida({ conectados, error, nombre, onCambiarNombre, onRoda
         <>
         <p className="detalle">
           <strong>A su lado</strong>: cada uno a su ritmo (si te pones detrás, te da rebufo).{' '}
-          <strong>Siempre juntos</strong>: vais a la vez, al ritmo del que haga el entreno más exigente. Dentro puedes
-          elegir un entreno en «📋 Entreno».
+          <strong>Siempre juntos</strong>: vais a la vez, al ritmo del que haga el entreno más exigente.{' '}
+          <strong>Su entreno</strong> (si está haciendo uno): a su lado y con su mismo entreno, en el mismo punto y cada
+          uno a su FTP. Dentro también puedes elegir otro entreno en «📋 Entreno».
         </p>
         <ul className="lista-amigos">
           {conectados.map((c) => (
@@ -72,23 +75,33 @@ export function PanelSalida({ conectados, error, nombre, onCambiarNombre, onRoda
                     })()}
                     {c.vatios !== undefined && ` · ${c.vatios} W`}
                     {c.velocidad !== undefined && ` · ${c.velocidad.toFixed(1).replace('.', ',')} km/h`}
+                    {c.en && ` · 🏋️ ${c.en}`}
                   </span>
                 </span>
                 <span className="amigo-acciones">
                   <button
                     className="amigo-accion"
-                    onClick={() => onRodarJunto(c.uid, c.sala, false)}
+                    onClick={() => onRodarJunto(c.uid, c.sala, 'lado')}
                     title="Apareces a su lado y cada uno va a su ritmo: si te pones detrás, te da rebufo"
                   >
                     🚴 A su lado
                   </button>
                   <button
                     className="amigo-accion juntos"
-                    onClick={() => onRodarJunto(c.uid, c.sala, true)}
+                    onClick={() => onRodarJunto(c.uid, c.sala, 'juntos')}
                     title="Vais siempre juntos, al ritmo del que haga el entreno más exigente"
                   >
                     🔗 Siempre juntos
                   </button>
+                  {c.en && (
+                    <button
+                      className="amigo-accion su-entreno"
+                      onClick={() => onRodarJunto(c.uid, c.sala, 'entreno')}
+                      title={`Haces «${c.en}» con él: en el mismo punto, a la vez y a tu FTP`}
+                    >
+                      🏋️ Su entreno
+                    </button>
+                  )}
                 </span>
               </div>
             </li>

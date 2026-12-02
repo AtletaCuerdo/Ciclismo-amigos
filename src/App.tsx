@@ -56,7 +56,7 @@ import { conNivel } from './entrenamiento/nivelPublico';
 import { borrarSesionEnCurso, guardarSesionEnCurso, leerSesionEnCurso, sesionLogrosVacia, type SesionEnCurso } from './entrenamiento/sesionEnCurso';
 import { CATALOGO } from './entrenamientos/catalogo';
 import { apuntarPropiosBorrados, cargarPropios, guardarPropios } from './entrenamientos/propios';
-import { useCompartidos } from './entrenamientos/compartidos';
+import { useCompartidos, validar } from './entrenamientos/compartidos';
 import { VINO_DE_TRICOACH, useSemanaTricoach } from './entrenamientos/tricoach';
 import { LLEGARON_DE_WW } from './entrenamientos/weekendWarriors';
 import {
@@ -71,7 +71,7 @@ import {
   type Entrenamiento,
   type Tramo,
 } from './entrenamientos/tipos';
-import { EMOJI_MS, cargarNombre, guardarNombre, useConectados, useSalida, type Ciclista } from './multijugador/useSalida';
+import { EMOJI_MS, cargarNombre, guardarNombre, useConectados, useSalida, type Ciclista, type EntrenoPublicado } from './multijugador/useSalida';
 import { cargarAjustes, guardarAjustes, palancaNovoForce, potenciaDeAjustes, presetNovoForce } from './potenciaVirtual';
 import {
   avatarAleatorio,
@@ -227,6 +227,9 @@ interface Lectura {
   t: number;
 }
 type Datos = Record<Fuente, Partial<Record<NombreMetrica, Lectura>>>;
+
+/** Cómo me uno a un amigo: a su lado, siempre juntos o haciendo su mismo entreno. */
+export type ModoJunto = 'lado' | 'juntos' | 'entreno';
 
 /** Entrenamiento guiado en curso. */
 export interface EntrenoActivo {
@@ -724,6 +727,8 @@ export default function App() {
       // Quedada: lo que iría yo solo (para saber quién tira) y si me he soltado del grupo
       vp: enRecorridoRef.current ? velVirtualRef.current : undefined,
       suelto: sueltoQuedadaRef.current,
+      // Para que los amigos puedan unirse a mi entreno («🏋️ Su entreno»)
+      en: enRecorridoRef.current ? (entrenoActivoRef.current?.entreno.nombre ?? null) : null,
     }),
     perfil.avatar,
   );
@@ -1778,12 +1783,13 @@ export default function App() {
     bloquesRef.current = [];
     setCircuitoSiguiente(null);
     setEntrenoActivo(null);
+    setSiguiendo(null);
     setTerminado(null);
     setEnRecorrido(true);
   };
 
   /** Rodar libre apareciendo junto a un amigo que ya está en el recorrido. */
-  const rodarJuntoA = (uid: string, sala: string | undefined, siempreJuntos = false) => {
+  const rodarJuntoA = (uid: string, sala: string | undefined, modo: ModoJunto = 'lado') => {
     // Al circuito del amigo y a su lado
     const circ = CIRCUITOS.find((c) => c.sala === sala);
     if (circ) elegirCircuito(circ.id);
@@ -1791,7 +1797,10 @@ export default function App() {
     rodarLibre();
     // «Siempre juntos»: me uno a su grupo (después de rodarLibre, que deja todo como al entrar)
     soltadoRef.current = false;
-    setJuntosCon(siempreJuntos ? uid : null);
+    setJuntosCon(modo === 'juntos' ? uid : null);
+    // «Su entreno»: hago su mismo entreno, en el mismo punto y enganchado al suyo
+    const amigo = conectados.ciclistas.find((c) => c.uid === uid);
+    setSiguiendo(modo === 'entreno' ? { uid, nombre: amigo?.nombre ?? 'tu amigo' } : null);
   };
 
   // ---- Cambiar de circuito sobre la marcha (al cruzar la meta) ----
@@ -2031,6 +2040,7 @@ export default function App() {
     cambiosCircuitoRef.current = [[Date.now(), CIRCUITO.id]];
     setCircuitoSiguiente(null);
     apuntarEnSesion(e);
+    setSiguiendo(null);
     setEntrenoActivo({ entreno: e, tramos, total: duracionTotal(tramos), inicioS: 0 });
     setIntensidad(100);
     setTerminado(null);
@@ -2042,6 +2052,7 @@ export default function App() {
     const tramos = desplegar(e.bloques);
     trazaRef.current = [];
     apuntarEnSesion(e);
+    setSiguiendo(null);
     setEntrenoActivo({ entreno: e, tramos, total: duracionTotal(tramos), inicioS: grabacion.segundos });
     setIntensidad(100);
     apuntarCortes(grabacion.segundos, tramos);
@@ -2055,6 +2066,11 @@ export default function App() {
   const saltarHasta = (fin: number) => {
     const a = entrenoActivo;
     if (!a) return;
+    // Enganchado al entreno de un amigo: manda él (si no, el salto se desharía al momento)
+    if (siguiendo) {
+      setAvisoQuedada(`🏋️ Vas con el entreno de ${siguiendo.nombre}: suéltate para saltar bloques`);
+      return;
+    }
     const ahoraS = grabacion.segundos;
     if (fin <= 0 || ahoraS - a.inicioS >= fin) return;
     const inicio = ahoraS - fin;
@@ -2091,9 +2107,120 @@ export default function App() {
 
   /** Al acabar un entrenamiento, seguir rodando libre (el rodillo vuelve a seguir la pendiente). */
   const seguirLibre = () => {
+    setSiguiendo(null);
     apuntarCortes(grabacion.segundos, null);
     setEntrenoActivo(null);
   };
+
+  // ---- 🏋️ «Su entreno»: el mismo entreno que un amigo, a la vez (cada uno a su FTP) ----
+  // Quien hace un entreno lo publica en la sala (`entrenos/{uid}`: el entreno, el segundo en el que va,
+  // si avanza y la intensidad); quien se une lo carga en ese mismo punto y lo va siguiendo: si el amigo
+  // pausa o salta un bloque, se ajusta igual; si yo pauso, al seguir vuelvo a engancharme a él.
+  const [siguiendo, setSiguiendo] = useState<{ uid: string; nombre: string } | null>(null);
+  // Un «tic» por segundo en el recorrido (la grabación no avanza en pausa y hay que seguir al amigo)
+  const [relojSeguir, setRelojSeguir] = useState(0);
+  useEffect(() => {
+    if (!enRecorrido) return;
+    const id = setInterval(() => setRelojSeguir((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [enRecorrido]);
+  const [entrenoLider, setEntrenoLider] = useState<EntrenoPublicado | null>(null);
+  /** Si ya llegó su entreno alguna vez (para saber cuándo lo ha dejado). */
+  const recibidoLiderRef = useRef(false);
+  useEffect(() => {
+    setEntrenoLider(null);
+    recibidoLiderRef.current = false;
+    if (!siguiendo || !enRecorrido || salida.estado !== 'dentro') return;
+    return salida.escucharEntreno(siguiendo.uid, setEntrenoLider);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siguiendo?.uid, enRecorrido, salida.estado]);
+
+  /** Segundo del entreno en el que va ahora el amigo (con lo que ha avanzado desde el último dato). */
+  const posicionLider = (e: EntrenoPublicado) =>
+    e.pos + (e.corre ? Math.max(0, Math.min(60, (Date.now() + salida.desfaseServidor - e.t) / 1000)) : 0);
+
+  /** Carga su entreno (o vuelve a engancharme a él) cada segundo. */
+  useEffect(() => {
+    if (!siguiendo || !enRecorrido) return;
+    const e = entrenoLider;
+    if (!e) {
+      // Lo ha terminado o se ha ido: sigo yo con el entreno donde estaba
+      if (recibidoLiderRef.current) {
+        setAvisoQuedada(`🏋️ ${siguiendo.nombre} ya no está con el entreno: sigues tú solo`);
+        setSiguiendo(null);
+      }
+      return;
+    }
+    recibidoLiderRef.current = true;
+    const ahora = grabacion.segundos;
+    const posL = posicionLider(e);
+    const a = entrenoActivoRef.current;
+    if (!a || a.entreno.id !== e.id) {
+      let def: unknown = null;
+      try {
+        def = JSON.parse(e.def);
+      } catch {
+        def = null;
+      }
+      const ent = validar(def);
+      if (!ent) {
+        setAvisoQuedada(`No se pudo cargar el entreno de ${siguiendo.nombre}`);
+        setSiguiendo(null);
+        return;
+      }
+      const entreno: Entrenamiento = { ...ent, id: e.id };
+      const tramos = desplegar(entreno.bloques);
+      const inicio = Math.round(ahora - posL);
+      // Las vueltas y bloques desde ahora (lo que hizo él antes de unirme no cuenta como mío)
+      const cortesAntes = cortesRef.current.filter((k) => k < ahora);
+      const bloquesAntes = bloquesRef.current.filter(([i, d]) => i + d <= ahora);
+      apuntarCortes(inicio, tramos);
+      cortesRef.current = [...cortesAntes, ahora, ...cortesRef.current.filter((k) => k > ahora)];
+      bloquesRef.current = [...bloquesAntes, ...bloquesRef.current.filter(([i]) => i >= ahora)];
+      trazaRef.current = [];
+      apuntarEnSesion(entreno);
+      setEntrenoActivo({ entreno, tramos, total: duracionTotal(tramos), inicioS: inicio });
+      setIntensidad(e.int);
+      setAvisoQuedada(`🏋️ Entreno de ${siguiendo.nombre}: «${entreno.nombre}», a la vez y a tu FTP`);
+      return;
+    }
+    // Mismo entreno: si nos hemos separado más de 2 s (pausa, bloque saltado…), me engancho otra vez
+    if (Math.abs(ahora - a.inicioS - posL) > 2) setEntrenoActivo({ ...a, inicioS: Math.round(ahora - posL) });
+    if (intensidad !== e.int) setIntensidad(e.int);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siguiendo, enRecorrido, entrenoLider, grabacion.segundos, relojSeguir]);
+
+  // Publicar mi entreno en la sala (para que se unan a él): al cambiar algo y cada 30 s
+  const publicadoRef = useRef<{ clave: string; pos: number; t: number } | null>(null);
+  useEffect(() => {
+    if (!enRecorrido || salida.estado !== 'dentro') {
+      publicadoRef.current = null;
+      return;
+    }
+    const a = entrenoActivo;
+    if (!a) {
+      if (publicadoRef.current) void salida.publicarEntreno(null);
+      publicadoRef.current = null;
+      return;
+    }
+    const pos = grabacion.segundos - a.inicioS;
+    const corre = grabacion.corriendo;
+    const clave = `${a.entreno.id}|${corre}|${intensidad}`;
+    const p = publicadoRef.current;
+    const ahora = Date.now();
+    // Donde me verían los demás con el último dato publicado
+    const esperada = p ? p.pos + (corre ? (ahora - p.t) / 1000 : 0) : 0;
+    if (p && p.clave === clave && Math.abs(esperada - pos) < 3 && ahora - p.t < 30000) return;
+    publicadoRef.current = { clave, pos, t: ahora };
+    void salida.publicarEntreno({
+      def: JSON.stringify(a.entreno),
+      id: a.entreno.id || a.entreno.nombre,
+      pos,
+      corre,
+      int: intensidad,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enRecorrido, salida.estado, entrenoActivo, grabacion.segundos, grabacion.corriendo, intensidad, relojSeguir]);
 
   /** Guarda la sesión y vuelve al inicio con el resumen. */
   const terminar = async (escena: EscenaFinal | null = null) => {
@@ -3157,6 +3284,11 @@ export default function App() {
                 : null
             }
             avisoQuedada={avisoQuedada}
+            suEntreno={
+              siguiendo
+                ? { nombre: siguiendo.nombre, cargado: !!entrenoLider && entrenoActivo?.entreno.id === entrenoLider.id, onSoltar: () => setSiguiendo(null) }
+                : null
+            }
             juntos={
               enQuedada
                 ? miembrosQuedada.length > 1
@@ -3250,7 +3382,10 @@ export default function App() {
                     ftp: perfil.ftp,
                     erg: hayErg,
                     intensidad,
-                    onIntensidad: (delta: number) => setIntensidad((v) => Math.max(50, Math.min(150, v + delta))),
+                    onIntensidad: (delta: number) =>
+                      siguiendo
+                        ? setAvisoQuedada(`🏋️ Vas con el entreno de ${siguiendo.nombre}: la intensidad la marca él (suéltate para cambiarla)`)
+                        : setIntensidad((v) => Math.max(50, Math.min(150, v + delta))),
                     calentamientoS: finCalentamiento(entrenoActivo.tramos),
                     onSaltarCalentamiento: saltarCalentamiento,
                     onSaltarBloque: saltarBloque,

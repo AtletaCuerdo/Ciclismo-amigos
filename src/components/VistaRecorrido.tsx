@@ -162,6 +162,8 @@ interface Props {
   llegadaCruce: string | null;
   /** «Siempre juntos»: con quién voy, quién marca el ritmo y cómo soltarme (null si no voy pegado). */
   juntos: { companeros: string[]; marcaRitmo: string | null; esperando: boolean; onSoltar: () => void } | null;
+  /** «🏋️ Su entreno»: hago el entreno de un amigo, enganchado al suyo (null si no). */
+  suEntreno?: { nombre: string; cargado: boolean; onSoltar: () => void } | null;
   /** Mi nombre (para el dorsal). */
   miNombre?: string;
   /** Emojis rápidos (solo en la salida): el mío, si lo acabo de lanzar, y cómo lanzar uno. */
@@ -472,6 +474,7 @@ export default function VistaRecorrido({
   giro,
   llegadaCruce,
   juntos,
+  suEntreno,
   cruce,
   quedada,
   avisoQuedada,
@@ -1178,7 +1181,7 @@ export default function VistaRecorrido({
       {/* Zona central libre; el entrenamiento guiado va arriba a la izquierda, pegado a la barra */}
       <div className="hud-medio">
         {/* Quedada y «juntos»: justo debajo de la barra de arriba (en el móvil, abajo) */}
-      {(quedada || juntos) && (
+      {(quedada || juntos || suEntreno) && (
       <div className="barra-grupo">
       {quedada && (
         <div className={`panel-quedada hud ${mandosQuedada ? 'desplegado' : ''}`}>
@@ -1229,6 +1232,23 @@ export default function VistaRecorrido({
               : `Juntos con ${juntos.companeros.join(', ')} · ritmo: ${juntos.marcaRitmo ?? 'tú'}`}
           </span>
           <button className="aviso-anular" onClick={juntos.onSoltar} title="Seguir cada uno a su ritmo desde aquí">
+            Soltarme
+          </button>
+        </div>
+      )}
+      {suEntreno && (
+        <div className="aviso-juntos">
+          <span>
+            🏋️{' '}
+            {suEntreno.cargado
+              ? `Entreno de ${suEntreno.nombre}: vais a la vez, cada uno a su FTP`
+              : `Esperando el entreno de ${suEntreno.nombre}…`}
+          </span>
+          <button
+            className="aviso-anular"
+            onClick={suEntreno.onSoltar}
+            title="Sigues con el entreno donde vas, pero ya no se engancha al suyo (puedes pausar o saltar bloques)"
+          >
             Soltarme
           </button>
         </div>

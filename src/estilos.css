@@ -2324,6 +2324,11 @@ p {
   background: linear-gradient(135deg, #4ade80, #16a34a);
 }
 
+/* «🏋️ Su entreno»: hacer el mismo entreno que el amigo */
+.amigo-accion.su-entreno {
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+}
+
 /* Aviso de «siempre juntos» en el recorrido */
 .aviso-juntos {
   position: absolute;
