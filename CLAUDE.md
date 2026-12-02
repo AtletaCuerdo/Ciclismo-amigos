@@ -581,7 +581,7 @@ su FTP con la intensidad del amigo; saltar bloques e intensidad, bloqueados mien
 «🏋️ Entreno de X · Soltarme». Si el amigo termina o se va, sigo solo. Lo hecho antes de unirme no cuenta en mis vueltas ni
 bloques. Probado: reglas en el emulador (11 casos) y dos cuentas en el navegador (Beto entra en el minuto 10 de Ana; Ana salta
 bloque y Beto la sigue). Reglas subidas por mí a Firebase el 02-12 (`firebase-tools deploy --only database`; copia de las
-anteriores comprobada) y verificadas: iguales a las del proyecto.
+anteriores comprobada) y verificadas: iguales a las del proyecto. Confirmado por Jesús el 02-12: funciona.
 
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
