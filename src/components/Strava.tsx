@@ -177,13 +177,14 @@ export function BotonStrava({ id, obtener, nombre, descripcion, auto = false }: 
 
 /**
  * Nombre y descripción de la actividad en Strava: el título es el nombre del entreno (el de la
- * biblioteca) y debajo «Entrenamiento realizado con app RideCrew», o «Beluquedada en RideCrew» si
+ * biblioteca) terminado en « · rodillo» y debajo «Entrenamiento realizado con app RideCrew», o «Beluquedada en RideCrew» si
  * se rodó con algún amigo. Rodando libre, «Rodaje virtual · N km».
  */
 export function textosStrava(e: EntrenoGuardado, nombreEntreno?: string) {
   const r = e.resumen;
   const km = (r.distanciaM / 1000).toFixed(1).replace('.', ',');
-  const nombre = nombreEntreno ? nombreEntreno : `Rodaje virtual · ${km} km`;
+  // « · rodillo» al final: TriCoach Entrenos lo usa para reconocer las sesiones de RideCrew
+  const nombre = nombreEntreno ? `${nombreEntreno} · rodillo` : `Rodaje virtual · ${km} km`;
   const descripcion = r.companeros?.length ? 'Beluquedada en RideCrew' : 'Entrenamiento realizado con app RideCrew';
   return { nombre, descripcion };
 }

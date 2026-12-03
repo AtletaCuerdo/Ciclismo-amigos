@@ -598,9 +598,8 @@ entreno la aplica y la publica). 5) «⏮ Bloque atrás» (`bloqueAtras`: al pri
 entreno) son ahora una etiqueta pequeña arriba a la derecha (`.chip-grupo`: «👑 Ana · 🏋️ entreno de Ana» y ⚙️ con Soltarme,
 carrera libre, suministros y pasar el mando); el centro queda para el crono de subidas y metas volantes. En el móvil, abajo.
 7) Grupetas en grupo: solo las compartidas de la sala (las propias salían repetidas) y solo el anfitrión las crea. 8) Strava:
-título = nombre del entreno (rodando libre, «Rodaje virtual · N km»); descripción «Entrenamiento realizado con app RideCrew» o
-«Beluquedada en RideCrew» si hubo compañeros (`resumen.companeros`). OJO: antes el título acababa en « · rodillo» y TriCoach
-Entrenos lo usaba para emparejar (ver 21-11 (3)): revisar allí. Fotos en Strava: la API pública no deja subirlas (Zwift y
+título = nombre del entreno + « · rodillo» (lo usa TriCoach Entrenos para emparejar; rodando libre, «Rodaje virtual · N km»);
+descripción «Entrenamiento realizado con app RideCrew» o «Beluquedada en RideCrew» si hubo compañeros (`resumen.companeros`). Fotos en Strava: la API pública no deja subirlas (Zwift y
 MyWhoosh son socios de Strava). Reglas nuevas (`quedada.va`, `intensidad`), probadas en el emulador (11 casos). Probado con dos
 cuentas en el navegador: unirse a su entreno, intensidad de Beto → Ana, bloque atrás, Beto no salta, Ana se va al Faro y Beto
 la sigue con el entreno en el mismo minuto, Ana sigue de anfitriona allí y pasa el mando a Beto (se mantiene).
