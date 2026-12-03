@@ -5,7 +5,9 @@ import {
   EQUIPACIONES,
   MARCAS,
   MODELOS,
+  NOMBRE_OGRO,
   PEINADOS,
+  PIEL_OGRO,
   RUEDAS,
   TONOS_PIEL,
   avatarAleatorio,
@@ -214,6 +216,8 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
                 Gráficos nuevos: equipaciones dibujadas, la beluga y más, en un estudio con mucha más calidad.
                 {avatar.especie === 'beluga'
                   ? ' Ahora vas de beluga: con los gráficos clásicos te verán como persona.'
+                  : avatar.especie === 'ogro'
+                    ? ` Ahora vas de ${NOMBRE_OGRO}, el ogro: se le cambian la equipación, el casco y la bici.`
                   : avatar.equipacion
                     ? ' Llevas una equipación dibujada: los colores de abajo solo se ven con los gráficos clásicos.'
                     : ''}
@@ -225,10 +229,26 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
             opciones={[
               { id: 'hombre' as const, nombre: 'Hombre' },
               { id: 'mujer' as const, nombre: 'Mujer' },
+              { id: 'ogro' as const, nombre: NOMBRE_OGRO },
             ]}
-            valor={avatar.sexo}
-            onElegir={(sexo) => cambiar({ sexo })}
+            valor={avatar.especie === 'ogro' ? 'ogro' : avatar.sexo}
+            onElegir={(sexo) =>
+              sexo === 'ogro'
+                ? // Cherk: la piel verde se guarda en el avatar (y la beluga, si la llevaba, se cambia por él)
+                  cambiar({ especie: 'ogro', sexo: 'hombre', piel: PIEL_OGRO })
+                : cambiar({
+                    sexo,
+                    ...(avatar.especie === 'ogro' ? { especie: undefined, piel: TONOS_PIEL[Math.min(2, TONOS_PIEL.length - 1)] } : {}),
+                  })
+            }
           />
+          {avatar.especie === 'ogro' ? (
+            <p className="detalle">
+              {NOMBRE_OGRO} es un ogro con su piel verde, sus orejas y sus colmillos: lleva la equipación, el casco y la bici que
+              elijas.
+            </p>
+          ) : (
+          <>
           <div className="tonos-piel">
             {TONOS_PIEL.map((t) => (
               <button
@@ -260,6 +280,8 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
           </label>
           {avatar.pelo === 'corto' && avatar.cascoModelo !== 'gorra' && (
             <p className="detalle">Con casco, el pelo corto queda aplastado debajo (como en la realidad).</p>
+          )}
+          </>
           )}
 
           <h3>Casco</h3>

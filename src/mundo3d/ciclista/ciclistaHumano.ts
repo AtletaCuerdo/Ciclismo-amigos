@@ -22,6 +22,7 @@ import { materialCuadro } from './bici';
 import { enDetalleBajo } from './sdf';
 import { geometriaZapatilla } from './zapatilla';
 import { equipacionPorId, texturaEquipacion } from './equipaciones';
+import { BARRIGA, PIEL_OGRO, rasgosOgro } from './ogro';
 
 // ---------------------------------------------------------------------------
 // Plantillas (se cargan una vez y se clonan para cada ciclista)
@@ -695,6 +696,8 @@ export class JineteHumano {
   private posicionSentado = new THREE.Vector3();
   /** Gel o guayaba en la mano derecha mientras se lo toma (ver `posar`, `comer`). */
   private gel: THREE.Mesh;
+  /** Cherk, el ogro (ver ogro.ts). */
+  private ogro = false;
 
   constructor(
     p: Plantillas,
@@ -702,7 +705,10 @@ export class JineteHumano {
     private postura: PosturaBici,
     padre: THREE.Object3D,
   ) {
-    const sexo = avatar.sexo;
+    // Cherk (el ogro) usa el cuerpo de hombre, sin pelo, con su piel y sus rasgos
+    const ogro = avatar.especie === 'ogro';
+    this.ogro = ogro;
+    const sexo = ogro ? 'hombre' : avatar.sexo;
     this.sexo = sexo;
     this.raiz = clonarConEsqueleto(p.cuerpos[sexo]);
     this.raiz.updateMatrixWorld(true);
@@ -762,6 +768,16 @@ export class JineteHumano {
       H[`upperarm_${lado}`].scale.set(BRAZO, 1, BRAZO);
       H[`hand_${lado}`].scale.set(1 / BRAZO, 1, 1 / BRAZO);
     }
+    if (ogro) {
+      // Barriga y lomo de ogro: se ensancha la zona baja del tronco y el hueso de encima lo deshace
+      H.spine_01.scale.set(BARRIGA.x, 1, BARRIGA.z);
+      H.spine_02.scale.set(1 / BARRIGA.x, 1, 1 / BARRIGA.z);
+      // Brazos más gruesos que los del ciclista normal
+      for (const lado of ['l', 'r'] as const) {
+        H[`upperarm_${lado}`].scale.set(1.08, 1, 1.08);
+        H[`hand_${lado}`].scale.set(1 / 1.08, 1, 1 / 1.08);
+      }
+    }
     const d = (a: THREE.Object3D, b: THREE.Object3D) =>
       a.getWorldPosition(new THREE.Vector3()).distanceTo(b.getWorldPosition(new THREE.Vector3())) * ESCALA;
     this.largos = {
@@ -789,8 +805,8 @@ export class JineteHumano {
       cuerpo.parent!.add(pelo);
       pelo.bind(cuerpo.skeleton, pelo.bindMatrix);
     };
-    if (avatar.pelo !== 'calvo') engancharPelo(ARCHIVOS_PELO[avatar.pelo][sexo], true);
-    if (avatar.barba) engancharPelo('pelo_beard', false);
+    if (!ogro && avatar.pelo !== 'calvo') engancharPelo(ARCHIVOS_PELO[avatar.pelo][sexo], true);
+    if (!ogro && avatar.barba) engancharPelo('pelo_beard', false);
 
     // El equipo se construye en coordenadas de reposo: se cuelga del hueso de la cabeza
     const cabeza = H.Head;
@@ -799,6 +815,15 @@ export class JineteHumano {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
     cabeza.add(this.equipo.grupo);
+    if (ogro) {
+      const rasgos = rasgosOgro(p.medidas[sexo], PIEL_OGRO);
+      rasgos.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !this.materiales.includes(m.material as THREE.Material)) this.materiales.push(m.material as THREE.Material);
+      });
+      rasgos.applyMatrix4(cabeza.matrixWorld.clone().invert());
+      cabeza.add(rasgos);
+    }
 
     // Zapatillas (en coordenadas de reposo, colgadas de cada pie)
     this.matZapatillas = materialCuadro('#f1f1f1', avatar.franja);
@@ -968,7 +993,7 @@ export class JineteHumano {
     u.uArcoiris.value = a.arcoiris ? 1 : 0;
     u.uCulotte.value.set(a.culotte);
     // Tono de piel relativo a la textura (que es de piel clara)
-    const tono = new THREE.Color(a.piel);
+    const tono = new THREE.Color(this.ogro ? PIEL_OGRO : a.piel);
     u.uTono.value.setRGB(
       // Respecto al color medio de la textura (medido): con la referencia de la web, la piel salía
       // mucho más oscura y naranja que el tono elegido

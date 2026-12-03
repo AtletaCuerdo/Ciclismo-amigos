@@ -100,7 +100,7 @@
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
             },
             "especie": {
-              ".validate": "newData.val() === 'beluga'"
+              ".validate": "newData.val() === 'beluga' || newData.val() === 'ogro'"
             },
             "equipacion": {
               ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"

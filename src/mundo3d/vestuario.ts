@@ -6,6 +6,7 @@
  * huecos), algo imposible en el circuito. Al girar, se ve en tiempo real y al parar se vuelve a afinar.
  */
 import * as THREE from 'three';
+import { NOMBRE_OGRO, PIEL_OGRO } from './ciclista/ogro';
 import { Ciclista3D } from './ciclista/ciclista3d';
 import { CASCOS, COLORES_PELO, MARCAS, MODELOS, PEINADOS, RUEDAS, TONOS_PIEL, type Avatar } from './ciclista/avatar';
 import { EQUIPACIONES_DIBUJADAS, equipacionPorId, soltarEquipacion, texturaEquipacion } from './ciclista/equipaciones';
@@ -402,11 +403,13 @@ export class Vestuario {
     const grupos = { equipaciones: 'equipacion', bicis: 'modelo', ruedas: 'ruedas', cascos: 'cascoModelo' } as const;
     const cual = (l: keyof typeof TIENDA, id: string) => (this.tienda ? this.tienda.precio(grupos[l], id) : (TIENDA[l] as { id: string; precio: number }[]).find((x) => x.id === id)?.precio ?? 0);
     const beluga = a.especie === 'beluga';
+    const ogro = a.especie === 'ogro';
+    const persona = !beluga && !ogro;
     if (beluga && this.pestana === 'casco') this.pestana = 'deportista';
     const P: Record<string, () => string> = {
       deportista: () =>
-        `<h3>Cuerpo</h3><div class="fichas dos">${ficha('sexo', 'hombre', 'Hombre', null, !beluga && a.sexo === 'hombre')}${ficha('sexo', 'mujer', 'Mujer', null, !beluga && a.sexo === 'mujer')}${ficha('sexo', 'beluga', 'Beluga', null, beluga)}</div>
-         ${beluga ? '<p class="nota">La beluga es como es: solo se le cambian la equipación y la bici.</p>' : `         <h3>Piel</h3>${colores('piel', TONOS_PIEL, a.piel)}
+        `<h3>Cuerpo</h3><div class="fichas dos">${ficha('sexo', 'hombre', 'Hombre', null, persona && a.sexo === 'hombre')}${ficha('sexo', 'mujer', 'Mujer', null, persona && a.sexo === 'mujer')}${ficha('sexo', 'beluga', 'Beluga', null, beluga)}${ficha('sexo', 'ogro', NOMBRE_OGRO, null, ogro)}</div>
+         ${beluga ? '<p class="nota">La beluga es como es: solo se le cambian la equipación y la bici.</p>' : ogro ? `<p class="nota">${NOMBRE_OGRO} es un ogro con su piel verde y sus orejas: se le cambian la equipación, el casco y la bici.</p>` : `         <h3>Piel</h3>${colores('piel', TONOS_PIEL, a.piel)}
          <h3>Pelo</h3><div class="fichas tres">${PEINADOS.map((x) => ficha('pelo', x.id, x.nombre, null, a.pelo === x.id)).join('')}</div>${colores('colorPelo', COLORES_PELO, a.colorPelo)}
          ${a.sexo === 'hombre' ? `<h3>Barba</h3><div class="fichas dos">${ficha('barba', '1', 'Con barba', null, a.barba)}${ficha('barba', '', 'Sin barba', null, !a.barba)}</div>` : ''}`}`,
       equipacion: () =>
@@ -444,8 +447,10 @@ export class Vestuario {
       const g = b.dataset.g as keyof Avatar;
       const v: string | boolean = g === 'barba' ? b.dataset.v === '1' : b.dataset.v!;
       if (this.tienda && (g === 'modelo' || g === 'ruedas' || g === 'cascoModelo' || g === 'equipacion') && v !== this.avatar[g] && !this.tienda.elegir(g, v as string)) return;
-      if (g === 'sexo' && v === 'beluga') this.avatar = { ...this.avatar, especie: 'beluga' };
-      else this.avatar = { ...this.avatar, [g]: v, ...(g === 'sexo' ? { especie: undefined } : {}) };
+      if (g === 'sexo' && v === 'beluga') this.avatar = { ...this.avatar, especie: 'beluga', ...pielDePersona(this.avatar) };
+      // Cherk: la piel verde se guarda en el avatar (los gráficos clásicos lo pintan con ella)
+      else if (g === 'sexo' && v === 'ogro') this.avatar = { ...this.avatar, especie: 'ogro', sexo: 'hombre', piel: PIEL_OGRO };
+      else this.avatar = { ...this.avatar, [g]: v, ...(g === 'sexo' ? { especie: undefined, ...pielDePersona(this.avatar) } : {}) };
       this.dibujarPanel();
       // Que el botón se marque antes de montar la pieza (puede tardar un poco la primera vez)
       // (y si al terminar ya se ha cerrado, nada)
@@ -456,4 +461,9 @@ export class Vestuario {
       }, 60);
     };
   }
+}
+
+/** Al dejar de ser Cherk, la piel verde vuelve a un tono de persona. */
+function pielDePersona(a: Avatar): Partial<Avatar> {
+  return a.piel.toLowerCase() === PIEL_OGRO ? { piel: TONOS_PIEL[Math.min(2, TONOS_PIEL.length - 1)] } : {};
 }

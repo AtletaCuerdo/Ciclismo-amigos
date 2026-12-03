@@ -17,7 +17,7 @@ export interface Avatar {
    * no tienen. Los gráficos clásicos no los leen; no se envían a la salida en grupo hasta que las reglas de
    * Firebase los admitan (ver escribirAvatar en useSalida.ts).
    */
-  especie?: 'beluga';
+  especie?: 'beluga' | 'ogro';
   equipacion?: string;
   cascoNuevo?: 'aeroRuta';
   maillot: string; // colores en formato #rrggbb
@@ -203,7 +203,7 @@ export function normalizarAvatar(a: unknown): Avatar | null {
     modelo,
     ruedas,
     marca: MARCAS.some((m) => m.id === o.marca) ? (o.marca as string) : 'amigos',
-    ...(o.especie === 'beluga' ? { especie: 'beluga' as const } : {}),
+    ...(o.especie === 'beluga' || o.especie === 'ogro' ? { especie: o.especie } : {}),
     ...(typeof o.equipacion === 'string' && /^[a-zA-Z0-9]{1,30}$/.test(o.equipacion) ? { equipacion: o.equipacion } : {}),
     ...(o.cascoNuevo === 'aeroRuta' ? { cascoNuevo: 'aeroRuta' as const } : {}),
   };
@@ -297,3 +297,7 @@ export function guardarCalidad(c: Calidad) {
     // no es grave
   }
 }
+
+/** Cherk, el ogro (cuarto avatar): su nombre y su piel verde, que se guarda en el avatar. */
+export const NOMBRE_OGRO = 'Cherk';
+export const PIEL_OGRO = '#9dbb4a';

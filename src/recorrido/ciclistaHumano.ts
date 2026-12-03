@@ -20,6 +20,7 @@ import { cargadorGltf, rutaPublica } from './recursos';
 import { materialCuadro } from './bici';
 import { enDetalleBajo } from './sdf';
 import { geometriaZapatilla } from './zapatilla';
+import { BARRIGA, PIEL_OGRO, rasgosOgro } from './ogro';
 
 // ---------------------------------------------------------------------------
 // Plantillas (se cargan una vez y se clonan para cada ciclista)
@@ -196,6 +197,8 @@ function prepararCuerpo(raiz: THREE.Group, normal: THREE.Texture, rugosidad: THR
 
 /** Tono de referencia de la textura de piel (el más claro de la paleta). */
 export const PIEL_REFERENCIA = new THREE.Color('#f3d2b3');
+/** Color medio de piel_hombre.jpg / piel_mujer.jpg (para el verde de Cherk). */
+const PIEL_TEXTURA = new THREE.Color('#a97c5c');
 
 let texturaTexto: THREE.CanvasTexture | null = null;
 
@@ -647,6 +650,8 @@ export class JineteHumano {
   private posicionSentado = new THREE.Vector3();
   /** Gel o guayaba en la mano derecha mientras se lo toma (ver `posar`, `comer`). */
   private gel: THREE.Mesh;
+  /** Cherk, el ogro (ver ogro.ts). */
+  private ogro = false;
 
   constructor(
     p: Plantillas,
@@ -654,7 +659,10 @@ export class JineteHumano {
     private postura: PosturaBici,
     padre: THREE.Object3D,
   ) {
-    const sexo = avatar.sexo;
+    // Cherk (el ogro) usa el cuerpo de hombre, sin pelo, con su piel y sus rasgos
+    const ogro = avatar.especie === 'ogro';
+    this.ogro = ogro;
+    const sexo = ogro ? 'hombre' : avatar.sexo;
     this.raiz = clonarConEsqueleto(p.cuerpos[sexo]);
     this.raiz.updateMatrixWorld(true);
     const cuerpo = mallaCuerpo(this.raiz);
@@ -704,6 +712,16 @@ export class JineteHumano {
       H[`upperarm_${lado}`].scale.set(BRAZO, 1, BRAZO);
       H[`hand_${lado}`].scale.set(1 / BRAZO, 1, 1 / BRAZO);
     }
+    if (ogro) {
+      // Barriga y lomo de ogro: se ensancha la zona baja del tronco y el hueso de encima lo deshace
+      H.spine_01.scale.set(BARRIGA.x, 1, BARRIGA.z);
+      H.spine_02.scale.set(1 / BARRIGA.x, 1, 1 / BARRIGA.z);
+      // Brazos más gruesos que los del ciclista normal
+      for (const lado of ['l', 'r'] as const) {
+        H[`upperarm_${lado}`].scale.set(1.08, 1, 1.08);
+        H[`hand_${lado}`].scale.set(1 / 1.08, 1, 1 / 1.08);
+      }
+    }
     const d = (a: THREE.Object3D, b: THREE.Object3D) =>
       a.getWorldPosition(new THREE.Vector3()).distanceTo(b.getWorldPosition(new THREE.Vector3())) * ESCALA;
     this.largos = {
@@ -731,8 +749,8 @@ export class JineteHumano {
       cuerpo.parent!.add(pelo);
       pelo.bind(cuerpo.skeleton, pelo.bindMatrix);
     };
-    if (avatar.pelo !== 'calvo') engancharPelo(ARCHIVOS_PELO[avatar.pelo][sexo], true);
-    if (avatar.barba) engancharPelo('pelo_beard', false);
+    if (!ogro && avatar.pelo !== 'calvo') engancharPelo(ARCHIVOS_PELO[avatar.pelo][sexo], true);
+    if (!ogro && avatar.barba) engancharPelo('pelo_beard', false);
 
     // El equipo se construye en coordenadas de reposo: se cuelga del hueso de la cabeza
     const cabeza = H.Head;
@@ -741,6 +759,15 @@ export class JineteHumano {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
     cabeza.add(this.equipo.grupo);
+    if (ogro) {
+      const rasgos = rasgosOgro(p.medidas[sexo], PIEL_OGRO);
+      rasgos.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !this.materiales.includes(m.material as THREE.Material)) this.materiales.push(m.material as THREE.Material);
+      });
+      rasgos.applyMatrix4(cabeza.matrixWorld.clone().invert());
+      cabeza.add(rasgos);
+    }
 
     // Zapatillas (en coordenadas de reposo, colgadas de cada pie)
     this.matZapatillas = materialCuadro('#f1f1f1', avatar.franja);
@@ -905,11 +932,16 @@ export class JineteHumano {
     u.uCulotte.value.set(a.culotte);
     // Tono de piel relativo a la textura (que es de piel clara)
     const tono = new THREE.Color(a.piel);
-    u.uTono.value.setRGB(
-      Math.min(1.1, tono.r / PIEL_REFERENCIA.r),
-      Math.min(1.1, tono.g / PIEL_REFERENCIA.g),
-      Math.min(1.1, tono.b / PIEL_REFERENCIA.b),
-    );
+    if (this.ogro) {
+      // Verde de Cherk respecto al color medio de la textura (con el tope de las personas saldría pardo)
+      const o = new THREE.Color(PIEL_OGRO).multiplyScalar(0.7);
+      u.uTono.value.setRGB(o.r / PIEL_TEXTURA.r, o.g / PIEL_TEXTURA.g, o.b / PIEL_TEXTURA.b);
+    } else
+      u.uTono.value.setRGB(
+        Math.min(1.1, tono.r / PIEL_REFERENCIA.r),
+        Math.min(1.1, tono.g / PIEL_REFERENCIA.g),
+        Math.min(1.1, tono.b / PIEL_REFERENCIA.b),
+      );
     this.equipo.actualizarColores({ casco: a.casco, acento: a.franja });
     this.matZapatillas.userData.uniformes.uPintura2.value.set(a.franja);
   }

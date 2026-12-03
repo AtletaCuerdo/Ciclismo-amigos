@@ -430,6 +430,7 @@ export class Ciclista3D {
     const reconstruir =
       cambiaBici ||
       avatar.ruedas !== a.ruedas ||
+      avatar.especie !== a.especie ||
       avatar.sexo !== a.sexo ||
       avatar.pelo !== a.pelo ||
       avatar.barba !== a.barba ||

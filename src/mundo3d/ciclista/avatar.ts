@@ -30,7 +30,7 @@ export interface Avatar {
   /** Maillot de campeón del mundo: las cinco rayas en el pecho y en los puños (solo algunos bots). */
   arcoiris?: boolean;
   /** Taller 3D: personaje especial en vez de persona (solo se le cambia la equipación y la bici). */
-  especie?: 'beluga';
+  especie?: 'beluga' | 'ogro';
   /** Taller 3D: equipación dibujada (id de equipaciones.ts); sin ella, los 3 colores de siempre. */
   equipacion?: string;
 }
@@ -143,7 +143,7 @@ export function normalizarAvatar(a: unknown): Avatar | null {
     ruedas,
     marca: MARCAS.some((m) => m.id === o.marca) ? (o.marca as string) : 'amigos',
     equipacion: typeof o.equipacion === 'string' ? o.equipacion : undefined,
-    ...(o.especie === 'beluga' ? { especie: 'beluga' as const } : {}),
+    ...(o.especie === 'beluga' || o.especie === 'ogro' ? { especie: o.especie } : {}),
     ...(o.arcoiris === true ? { arcoiris: true } : {}),
   };
 }

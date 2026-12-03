@@ -88,7 +88,7 @@ export class Niveles {
         const mat = m.material as THREE.MeshStandardMaterial;
         return (mat.userData?.uniformes?.uPintura?.value as THREE.Color | undefined) ?? mat.color;
       };
-      const clave = [a.sexo, a.cascoModelo, a.casco, a.franja].join('|');
+      const clave = [a.especie === 'ogro' ? 'ogro' : a.sexo, a.cascoModelo, a.casco, a.franja].join('|');
       const lista = [this.sueltas.filter((x) => !x.casco), this.sueltas];
       this.unidas = lista.map((l, i) => {
         const u = unirAccesorios(clave + i, l.map((x) => x.m), cuerpo, i ? 0.3 : 0.5, color);
