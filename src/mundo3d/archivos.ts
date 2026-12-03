@@ -23,7 +23,8 @@ async function bajar<T>(ruta: string, leer: (r: Response) => Promise<T>): Promis
   descargas.pedidos++;
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(url(ruta));
+      // Con tope de 30 s: una descarga colgada (wifi que se queda a medias) se corta y se reintenta
+      const r = await fetch(url(ruta), typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(30000) } : undefined);
       if (!r.ok) throw new Error(`${ruta}: ${r.status}`);
       const t = await leer(r);
       descargas.listos++;

@@ -293,6 +293,7 @@ export class EscenaNueva {
     this.observador = new ResizeObserver(() => this.ajustarTamano());
     this.observador.observe(contenedor);
     this.ajustarTamano();
+    this.vigilarCarga();
     void this.iniciar().catch((e) => {
       console.error('Gráficos nuevos: no se pudieron preparar', e);
       this.aviso.textContent = 'No se han podido cargar los gráficos nuevos. Pasando a los clásicos…';
@@ -327,6 +328,25 @@ export class EscenaNueva {
     const t = performance.now();
     this.tiempos.push(`${que} ${Math.round(t - this.tAnterior)}`);
     this.tAnterior = t;
+    // En el aviso, el último paso terminado: si alguna vez se atasca, una foto dice dónde
+    if (!this.lista && this.aviso) this.aviso.textContent = `Preparando los gráficos nuevos… (${que.replace(/\(.*$/, '')}, ${Math.round((t - this.t0) / 1000)} s)`;
+  }
+
+  /**
+   * Si tras 60 s (con la página a la vista) los gráficos nuevos no están listos, se pasa a los clásicos
+   * para no dejar a nadie sin entrenar. La próxima vez se vuelven a intentar.
+   */
+  private vigilarCarga() {
+    let visto = 0;
+    const id = window.setInterval(() => {
+      if (this.lista || this.destruida) return clearInterval(id);
+      if (document.visibilityState === 'visible') visto++;
+      if (visto < 60) return;
+      clearInterval(id);
+      console.error(`Gráficos nuevos: más de 60 s sin terminar de cargar (${this.tiempos.join(' · ')}); se pasa a los clásicos`);
+      this.aviso.textContent = 'Los gráficos nuevos tardan demasiado. Pasando a los clásicos…';
+      if (!this.destruida) this.onFallo?.();
+    }, 1000);
   }
 
   private async iniciar() {
