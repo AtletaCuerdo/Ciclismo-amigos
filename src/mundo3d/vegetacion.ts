@@ -251,6 +251,14 @@ function geometriaImpostor(lado: number, base: number, indice: number) {
 
 // ---------------------------------------------------------------------------
 
+/** Empieza a bajar modelos y texturas de la vegetación mientras se prepara lo demás (quedan guardados). */
+export function adelantarVegetacion() {
+  for (const n of ['arboles', 'matorral', 'hierba', 'carretera']) void modelo(n).catch(() => undefined);
+  void textura('hojas_atlas', { srgb: true }).catch(() => undefined);
+  void textura('corteza', { srgb: true, rep: 1 }).catch(() => undefined);
+  void textura('impostores', { srgb: true, volteada: true }).catch(() => undefined);
+}
+
 /** Modelos ya descargados: al cambiar de circuito no se vuelven a bajar. */
 const modelos = new Map<string, Promise<GLTF>>();
 function modelo(n: string) {

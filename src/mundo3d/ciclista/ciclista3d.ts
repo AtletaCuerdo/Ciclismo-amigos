@@ -229,7 +229,19 @@ export class Ciclista3D {
     return this.avatar;
   }
 
-  constructor(avatar: Avatar, nombre?: string) {
+  /** Creado sin montar (ver `montar`): bici y cuerpo aún no existen. */
+  private sinMontar = false;
+  get montado() {
+    return !this.sinMontar;
+  }
+  /** Monta bici y cuerpo de un ciclista creado con `diferido` (para no montarlos todos de golpe al cargar). */
+  montar() {
+    if (!this.sinMontar) return;
+    this.sinMontar = false;
+    this.construir();
+  }
+
+  constructor(avatar: Avatar, nombre?: string, diferido = false) {
     this.avatar = avatar;
     this.matBici = crearMaterialesBici(avatar.bici, avatar.bici2, avatar.modelo, avatar.marca);
     const m = (color: string, roughness: number) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -242,7 +254,8 @@ export class Ciclista3D {
       blanco: m('#f2f2f2', 0.6),
     };
     this.raiz.add(this.inclinacion);
-    this.construir();
+    if (diferido) this.sinMontar = true;
+    else this.construir();
     if (nombre) this.ponerNombre(nombre);
   }
 
@@ -269,6 +282,7 @@ export class Ciclista3D {
   }
 
   private construir() {
+    if (this.sinMontar) return;
     this.liberarCuerpo();
     // Las mallas del cuadro y el casco pueden estar guardadas en el navegador: se leen antes
     if (!mallasListas()) {

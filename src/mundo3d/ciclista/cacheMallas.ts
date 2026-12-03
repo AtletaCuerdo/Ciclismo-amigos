@@ -12,7 +12,8 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { factorDetalleAhora } from './sdf';
 
 const VERSION = 5; // 5: mallas simplificadas (Taller 3D)
-const BD = 'ciclismo-mallas';
+// Almacén propio: el de los gráficos clásicos (recorrido/cacheMallas.ts, VERSION 4) borra las versiones que no son la suya
+const BD = 'ciclismo-mallas-nuevo';
 const ALMACEN = 'mallas';
 
 interface Datos {

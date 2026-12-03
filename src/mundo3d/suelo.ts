@@ -68,6 +68,12 @@ function texturas(nombre: string, srgb: boolean, rep: number) {
   return textura(nombre, { srgb, rep, volteada: true });
 }
 
+/** Empieza a bajar y descomprimir las texturas del suelo mientras se prepara lo demás (quedan guardadas). */
+export function adelantarSuelo() {
+  for (const [n, srgb, rep] of [['grava_color', true, 1], ['pradera_color', true, 1 / 3], ['pradera_normal', false, 1 / 3]] as const)
+    void texturas(n, srgb, rep).catch(() => undefined);
+}
+
 // ---------------------------------------------------------------------------
 // Carretera
 // ---------------------------------------------------------------------------

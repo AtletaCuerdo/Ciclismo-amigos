@@ -26,8 +26,8 @@ import { AJUSTES } from './ajustes';
 import { crearCielo, curvaDeColor, girarCielo, soltarManchas } from './aspecto';
 import { SombrasCiclistas, abaratar, girarCieloBarato, resumirCielo, sombrasBaratas } from './barato';
 import { NIVELES, medirEquipo, memoria, nivelPara, type Nivel } from './rendimiento';
-import { actualizarSuelo, crearSuelo } from './suelo';
-import { Vegetacion, type Calidad } from './vegetacion';
+import { actualizarSuelo, adelantarSuelo, crearSuelo } from './suelo';
+import { adelantarVegetacion, Vegetacion, type Calidad } from './vegetacion';
 import { Niveles, inclinacionEn } from './grupo';
 import { Ciclista3D } from './ciclista/ciclista3d';
 import { cargarPlantillasHumanas } from './ciclista/ciclistaHumano';
@@ -256,6 +256,7 @@ export class EscenaNueva {
     this.nota = guardada > 0 ? guardada : medirEquipo(r);
     memoria.guardar('nota4', this.nota.toFixed(3));
     prepararUnaVez(this.nota);
+    this.marca(guardada > 0 ? 'motor' : 'motor y medir equipo');
     const mp = (innerWidth * innerHeight * Math.min(devicePixelRatio, 1.35) ** 2) / 1e6;
     let nivel = nivelPara(this.nota, mp, ios);
     // Si en Ajustes se ha elegido calidad media (o la web la ha bajado tras un corte), como mucho media
@@ -280,9 +281,11 @@ export class EscenaNueva {
 
     // El circuito ya está puesto (lo pone la web con usarCircuito): se recalcula el mundo
     prepararMundo();
+    this.marca('calcular mundo');
     this.yo = new Ciclista3D(deLaWeb(avatar));
     this.avatarYo = JSON.stringify(avatar);
     this.escena.add(this.yo.raiz);
+    this.marca('mi ciclista');
     this.sYo = leerYo().distancia;
     this.ultimaDist = this.sYo;
     this.tUltimaDist = performance.now();
@@ -316,30 +319,60 @@ export class EscenaNueva {
     this.sol.shadow.mapSize.set(ns, ns);
   }
 
+  /** Tiempos de la carga (se ven en la consola: «Gráficos nuevos listos en…»). */
+  private tiempos: string[] = [];
+  private t0 = performance.now();
+  private tAnterior = performance.now();
+  private marca(que: string) {
+    const t = performance.now();
+    this.tiempos.push(`${que} ${Math.round(t - this.tAnterior)}`);
+    this.tAnterior = t;
+  }
+
   private async iniciar() {
+    this.marca('preparar');
     prepararTexturas(this.renderer);
     await prepararImagenes();
-    await Promise.all([this.cargarCielo(), precargarMallas(), cargarPlantillasHumanas(), cargarLogos()]);
+    this.marca('imágenes');
+    // Lo del suelo y la vegetación se va bajando a la vez (antes esperaba a que terminara lo anterior)
+    if (!esVelodromo) {
+      adelantarSuelo();
+      adelantarVegetacion();
+    }
+    const espera = (n: string, p: Promise<unknown>) => p.then(() => this.tiempos.push(`(${n} a los ${Math.round(performance.now() - this.t0)})`));
+    await Promise.all([espera('cielo', this.cargarCielo()), espera('mallas', precargarMallas()), espera('cuerpos', cargarPlantillasHumanas()), espera('logos', cargarLogos())]);
+    this.marca('descargas');
     if (this.destruida) return;
     // Con los modelos ya cargados, mi ciclista se rehace con el cuerpo de verdad
     this.yo.cambiarAvatar(this.yo.avatarActual);
     this.nivelesYo = this.prepararNiveles(this.yo);
-    for (const e of this.otros.values()) {
-      if (e.fantasma) continue;
+    // Las versiones de lejos de los demás se preparan al cargar solo para los 2 más cercanos (así quedan
+    // compilados sus materiales); el resto, de uno en uno ya rodando (colocarOtros). Antes: ~5 s con 15 bots.
+    const cerca = [...this.otros.values()]
+      .filter((e) => !e.fantasma)
+      .sort((a, b) => Math.abs(a.sBase - this.sYo) - Math.abs(b.sBase - this.sYo));
+    cerca.forEach((e, i) => {
+      if (i >= 2) return;
+      e.c.montar();
       e.c.cambiarAvatar(e.c.avatarActual);
       e.niveles = this.prepararNiveles(e.c);
-    }
+    });
+    this.marca(`ciclistas(${this.otros.size + 1})`);
     const m = this.mundo;
     m.name = 'mundo';
     if (esVelodromo) await crearVelodromo(m);
     else {
       await crearSuelo(m);
+      this.marca('suelo');
       await this.vegetacion.cargar(this.calidad);
+      this.marca('vegetación');
       await crearDecorado(m);
+      this.marca('decorado');
       crearCortijos(m);
       crearParadas(m);
       crearPaisaje(m, (this.escena.fog as THREE.Fog).color);
       crearPajaros(m);
+      this.marca('resto');
       m.add(this.vegetacion.grupo);
     }
     if (this.destruida) return;
@@ -355,12 +388,17 @@ export class EscenaNueva {
       if (!o.visible) escondidos.push(o);
       o.visible = true;
     });
+    this.marca('colocar');
     await this.renderer.compileAsync(this.escena, this.camara);
     for (const o of escondidos) o.visible = false;
+    this.marca('compilar');
     if (this.destruida) return;
     this.actualizarMundo();
     this.aviso.remove();
     this.lista = true;
+    const informe = `Gráficos nuevos listos en ${Math.round(performance.now() - this.t0)} ms · ${this.tiempos.join(' · ')}`;
+    console.info(informe);
+    if (import.meta.env.DEV) Object.assign(window, { __carga: informe });
     this.ultimo = performance.now();
     this.correr(true);
   }
@@ -460,7 +498,8 @@ export class EscenaNueva {
       let e = this.otros.get(o.uid);
       const clave = JSON.stringify(o.avatar);
       if (!e) {
-        const c = new Ciclista3D(deLaWeb(o.avatar));
+        // Sin montar: se montan de uno en uno (colocarOtros), los 2 más cercanos ya al cargar
+        const c = new Ciclista3D(deLaWeb(o.avatar), undefined, !o.fantasma);
         c.ponerNombre(o.nombre, conNivel(o.nombre, o.nivel));
         this.escena.add(c.raiz);
         e = {
@@ -480,7 +519,6 @@ export class EscenaNueva {
           avatar: clave,
         };
         if (o.fantasma) c.volverFantasma();
-        else if (this.lista) e.niveles = this.prepararNiveles(c);
         this.otros.set(o.uid, e);
       }
       if (conNivel(o.nombre, o.nivel) !== e.nombre) {
@@ -492,7 +530,7 @@ export class EscenaNueva {
         e.niveles?.poner(0);
         e.c.cambiarAvatar(deLaWeb(o.avatar));
         this.quitarLejanas(e.c);
-        e.niveles = this.lista ? this.prepararNiveles(e.c) : null;
+        e.niveles = null; // se prepara en colocarOtros
       }
       if (o.distancia !== e.sBase) {
         e.sBase = o.distancia;
@@ -625,7 +663,13 @@ export class EscenaNueva {
 
   private colocarOtros(dt: number, ahora: number) {
     const cam = this.camara.position;
+    let porPreparar = this.lista; // uno por imagen como mucho
     for (const [uid, e] of this.otros) {
+      if (porPreparar && !e.niveles && !e.fantasma) {
+        if (!e.c.montado) e.c.montar();
+        else e.niveles = this.prepararNiveles(e.c);
+        porPreparar = false;
+      }
       e.v += (e.vObjetivo - e.v) * Math.min(1, dt * 2);
       e.sRender = this.avanzar(e.sRender, e.sBase, e.recibido, e.v, ahora, dt, 2.5, 0.6);
       const lat = enPista(e.carril);
