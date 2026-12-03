@@ -99,6 +99,15 @@
             "marca": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
             },
+            "especie": {
+              ".validate": "newData.val() === 'beluga'"
+            },
+            "equipacion": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+            },
+            "cascoNuevo": {
+              ".validate": "newData.val() === 'aeroRuta'"
+            },
             "$otro": {
               ".validate": false
             }

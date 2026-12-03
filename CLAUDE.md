@@ -690,8 +690,13 @@ Opción en Ajustes → Gráficos del recorrido → Tipo: **Clásicos (por defect
   `public/mundo3d/` (~14 MB); ciclistas y transcodificador basis compartidos con la clásica.
 - Vestuario 3D (`mundo3d/vestuarioWeb.ts`) desde «Tu ciclista» solo con gráficos nuevos; compras con la tienda de
   RideCoins (`TiendaVestuario`). Avatar: `especie` ('beluga'), `equipacion` (dibujada) y `cascoNuevo` ('aeroRuta')
-  opcionales; los clásicos los ignoran y `escribirAvatar` no los manda a la sala (faltan reglas de Firebase: con
-  permiso del usuario).
+  opcionales; se mandan a la sala (reglas de Firebase subidas el 03-12; si se rechazan, `escribirAvatar` reintenta sin
+  ellos). Los clásicos no dibujan la beluga (sale persona).
+- 03-12: **equipaciones de pago** (`recorrido/equipacionesTienda.ts`, 100-400 RideCoins; en la despensa como
+  «equipacion:id» dentro de `material`). Se compran en la Tienda, en «Tu ciclista» (clásico) o en el vestuario (nuevo).
+  `ponerEquipacion` pone el dibujo y sus colores (maillot/franja/culotte) para que en los clásicos se vea parecida; elegir
+  una equipación o color clásico la quita. **Norma del usuario:** todo cambio de una versión (clásica o nueva) se aplica
+  también a la otra; antes de subir algo de los gráficos nuevos, traer y revisar lo último de `main`.
 - Calidad automática por equipo (`rendimiento.ts`, `nota4`), resolución adaptable, 30/60 fps, vía ligera en gráficas
   flojas (`barato.ts`). Sin probar aún con cuenta real, iPad ni Android.
 

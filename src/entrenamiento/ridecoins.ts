@@ -7,6 +7,7 @@
  * gastado, en el perfil (`perfil.despensa`). Así no hacen falta reglas nuevas en Firebase.
  * Los contadores de la despensa solo suben: al juntar dos aparatos se queda el mayor de cada uno.
  */
+import { equipacionTiendaPorId } from '../recorrido/equipacionesTienda';
 import type { EntrenoGuardado, Muestra } from './tipos';
 
 export type IdNutricion =
@@ -122,6 +123,16 @@ export function comprarMaterial(d: Despensa | undefined, id: string): Despensa {
   return { ...x, gastado: x.gastado + m.precio, material: [...(x.material ?? []), id] };
 }
 
+// Equipaciones dibujadas (recorrido/equipacionesTienda.ts): se guardan en la misma lista que el material
+export const tieneEquipacion = (d: Despensa | undefined, id: string) => !!d?.material?.includes(`equipacion:${id}`);
+
+export function comprarEquipacion(d: Despensa | undefined, id: string): Despensa {
+  const x = normalizarDespensa(d);
+  const e = equipacionTiendaPorId(id);
+  if (!e || x.material?.includes(`equipacion:${id}`)) return x;
+  return { ...x, gastado: x.gastado + e.precio, material: [...(x.material ?? []), `equipacion:${id}`] };
+}
+
 /** Se regala lo que ya se llevaba antes de existir la tienda (sin gastar nada). */
 export function regalarMaterial(d: Despensa | undefined, ids: string[]): Despensa {
   const x = normalizarDespensa(d);
@@ -142,7 +153,7 @@ export function normalizarDespensa(x: unknown): Despensa {
     }
     return r;
   };
-  const material = Array.isArray(d.material) ? d.material.filter((m): m is string => IDS_MATERIAL.has(m as string)) : [];
+  const material = Array.isArray(d.material) ? d.material.filter((m): m is string => IDS_MATERIAL.has(m as string) || (typeof m === 'string' && m.startsWith('equipacion:') && !!equipacionTiendaPorId(m.slice(11)))) : [];
   return {
     gastado: contador(d.gastado),
     compradas: lista(d.compradas),

@@ -1,8 +1,9 @@
 /**
  * 🪙 Tienda: gastar RideCoins en nutrición para tomarla durante la sesión.
- * Más adelante: bici, ruedas, casco, maillot y avatar.
+ * También material (bici, ruedas, casco) y equipaciones dibujadas.
  */
-import { MATERIAL, NUTRICION_TIENDA as NUTRICION, existencias, tieneMaterial, type Despensa, type IdNutricion, type Material } from '../entrenamiento/ridecoins';
+import { MATERIAL, NUTRICION_TIENDA as NUTRICION, existencias, tieneEquipacion, tieneMaterial, type Despensa, type IdNutricion, type Material } from '../entrenamiento/ridecoins';
+import { EQUIPACIONES_TIENDA, type EquipacionTienda } from '../recorrido/equipacionesTienda';
 import type { Avatar } from '../recorrido/avatar';
 import { FisicaVirtual, equipoAvatar } from '../recorrido/fisica';
 import { Moneda } from './Moneda';
@@ -45,6 +46,7 @@ export function PantallaTienda({
   onVolver,
   avatar,
   onMaterial,
+  onEquipacion,
   onRegalo,
 }: {
   saldo: number;
@@ -56,6 +58,8 @@ export function PantallaTienda({
   avatar: Avatar;
   /** Compra (si hace falta) y pone ese material en tu ciclista. */
   onMaterial: (m: Material) => void;
+  /** Compra (si hace falta) y pone esa equipación. */
+  onEquipacion: (e: EquipacionTienda) => void;
 }) {
   const puesto = (m: Material) =>
     (m.tipo === 'bici' && avatar.modelo === m.valor) ||
@@ -154,6 +158,42 @@ export function PantallaTienda({
               ) : (
                 <button className="boton-principal" disabled={saldo < m.precio} onClick={() => onMaterial(m)}>
                   <Moneda /> {m.precio}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <h3>Equipaciones</h3>
+      <p className="detalle">
+        Maillots dibujados con su diseño completo (logos, rayas, tu nombre en la espalda) en los gráficos nuevos; con los
+        clásicos se ven con sus colores principales. Se compran una vez y te las cambias cuando quieras en «Tu ciclista».
+      </p>
+      <div className="tienda-lista">
+        {EQUIPACIONES_TIENDA.map((e) => {
+          const tuya = tieneEquipacion(despensa, e.id);
+          const lleva = avatar.equipacion === e.id;
+          return (
+            <div key={e.id} className="tienda-producto">
+              <span
+                className="tienda-emoji tienda-maillot"
+                aria-hidden
+                style={{ background: `linear-gradient(180deg, ${e.maillot} 0 50%, ${e.franja} 50% 64%, ${e.culotte} 64%)` }}
+              />
+              <div className="tienda-info">
+                <strong>{e.nombre}</strong>
+                {tuya && <span className="tienda-tengo">{lleva ? 'La llevas puesta' : 'Es tuya'}</span>}
+              </div>
+              {tuya ? (
+                !lleva && (
+                  <button className="boton-secundario" onClick={() => onEquipacion(e)}>
+                    Ponérmela
+                  </button>
+                )
+              ) : (
+                <button className="boton-principal" disabled={saldo < e.precio} onClick={() => onEquipacion(e)}>
+                  <Moneda /> {e.precio}
                 </button>
               )}
             </div>

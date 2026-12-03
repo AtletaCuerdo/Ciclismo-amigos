@@ -12,7 +12,8 @@ import {
   type Avatar,
   type Perfil,
 } from '../recorrido/avatar';
-import { materialPorId, tieneMaterial, type TipoMaterial } from '../entrenamiento/ridecoins';
+import { materialPorId, tieneEquipacion, tieneMaterial, type TipoMaterial } from '../entrenamiento/ridecoins';
+import { EQUIPACIONES_TIENDA, equipacionTiendaPorId, ponerEquipacion } from '../recorrido/equipacionesTienda';
 import { Moneda } from './Moneda';
 
 // La vista previa usa Three.js: se descarga solo al abrir el editor
@@ -28,6 +29,8 @@ interface Props {
   saldo: number;
   /** Compra el material y lo pone a la vez (`avatar`: lo que cambia en el ciclista). */
   onComprarMaterial: (id: string, avatar: Partial<Avatar>) => void;
+  /** Compra una equipación de la tienda y se la pone. */
+  onComprarEquipacion: (id: string) => void;
   /** Con los gráficos nuevos se puede abrir el vestuario 3D (beluga, equipaciones dibujadas…). */
   graficosNuevos?: boolean;
   /** Nombre que se dibuja en la equipación (vestuario). */
@@ -79,7 +82,7 @@ function Opciones<T extends string>({
 }
 
 /** Personalización completa del ciclista, con vista previa 3D. */
-export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, saldo, onComprarMaterial, graficosNuevos, nombre }: Props) {
+export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, saldo, onComprarMaterial, onComprarEquipacion, graficosNuevos, nombre }: Props) {
   const { avatar } = perfil;
   const cambiar = (parcial: Partial<Avatar>) => onCambiar({ ...perfil, avatar: { ...avatar, ...parcial } });
   const precio = (tipo: TipoMaterial) => (v: string) =>
@@ -107,10 +110,23 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
     onComprarMaterial(m.id, parcial);
   };
   const [textoFtp, setTextoFtp] = useState(String(perfil.ftp));
+  /** Equipación de la tienda: si es tuya se pone; si no, se ofrece comprarla (y se pone). */
+  const elegirEquipacion = (id: string, s = saldo, d = perfil.despensa, comprar = onComprarEquipacion) => {
+    const e = equipacionTiendaPorId(id);
+    if (!e) return false;
+    if (tieneEquipacion(d, id)) return true;
+    if (s < e.precio) {
+      window.alert(`Equipación «${e.nombre}»: ${e.precio} RideCoins. Tienes ${s}: te faltan ${e.precio - s}. ¡A rodar!`);
+      return false;
+    }
+    if (!window.confirm(`¿Comprar la equipación «${e.nombre}» por ${e.precio} RideCoins? Te quedarán ${s - e.precio}.`)) return false;
+    comprar(id);
+    return 'comprada' as const;
+  };
 
   // Vestuario de los gráficos nuevos (su código solo se descarga al abrirlo)
-  const ultimo = useRef({ perfil, saldo, onCambiar, onComprarMaterial });
-  ultimo.current = { perfil, saldo, onCambiar, onComprarMaterial };
+  const ultimo = useRef({ perfil, saldo, onCambiar, onComprarMaterial, onComprarEquipacion });
+  ultimo.current = { perfil, saldo, onCambiar, onComprarMaterial, onComprarEquipacion };
   const [vestuario, setVestuario] = useState<'no' | 'abriendo' | 'abierto'>('no');
   const quitarVestuario = useRef<(() => void) | null>(null);
   useEffect(() => () => quitarVestuario.current?.(), []);
@@ -128,11 +144,16 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
         nombre: nombre ?? '',
         tienda: {
           precio: (grupo, id) => {
+            if (grupo === 'equipacion') {
+              const e = equipacionTiendaPorId(id);
+              return e && !tieneEquipacion(ultimo.current.perfil.despensa, id) ? e.precio : null;
+            }
             const m = material(grupo, id);
             return m && !tieneMaterial(ultimo.current.perfil.despensa, m.tipo, m.valor) ? m.precio : null;
           },
           elegir: (grupo, id) => {
             const { perfil: p, saldo: s, onComprarMaterial: comprar } = ultimo.current;
+            if (grupo === 'equipacion') return !!elegirEquipacion(id, s, p.despensa, ultimo.current.onComprarEquipacion);
             const m = material(grupo, id);
             if (!m || tieneMaterial(p.despensa, m.tipo, m.valor)) return true;
             if (s < m.precio) {
@@ -144,7 +165,8 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
             return true;
           },
         },
-        alUsar: (a) => ultimo.current.onCambiar({ ...ultimo.current.perfil, avatar: a }),
+        // Con la equipación puesta, sus colores para los gráficos clásicos
+        alUsar: (a) => ultimo.current.onCambiar({ ...ultimo.current.perfil, avatar: { ...a, ...(a.equipacion ? ponerEquipacion(a.equipacion) : {}) } }),
         alCerrar: () => {
           quitarVestuario.current = null;
           setVestuario('no');
@@ -254,7 +276,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
               <button
                 key={e.nombre}
                 className="equipacion"
-                onClick={() => cambiar(e.colores)}
+                onClick={() => cambiar({ ...e.colores, equipacion: undefined })}
                 title={e.nombre}
                 style={{
                   background: `linear-gradient(180deg, ${e.colores.maillot} 0 45%, ${e.colores.franja} 45% 60%, ${e.colores.culotte} 60%)`,
@@ -265,11 +287,43 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
             ))}
           </div>
 
+          <h3>Equipaciones de la tienda</h3>
+          <p className="detalle">
+            {graficosNuevos ? 'Dibujadas en los gráficos nuevos' : 'Con los gráficos nuevos se ven dibujadas (logos, rayas, tu nombre)'}; aquí,
+            con sus colores.
+          </p>
+          <div className="equipaciones">
+            {EQUIPACIONES_TIENDA.map((e) => {
+              const tuya = tieneEquipacion(perfil.despensa, e.id);
+              return (
+                <button
+                  key={e.id}
+                  className={`equipacion ancha${avatar.equipacion === e.id ? ' elegida' : ''}`}
+                  onClick={() => {
+                    if (elegirEquipacion(e.id) === true) cambiar(ponerEquipacion(e.id));
+                  }}
+                  title={e.nombre}
+                  style={{ background: `linear-gradient(180deg, ${e.maillot} 0 45%, ${e.franja} 45% 60%, ${e.culotte} 60%)` }}
+                >
+                  <span>
+                    {e.nombre}
+                    {!tuya && (
+                      <>
+                        {' '}
+                        🔒 <Moneda /> {e.precio}
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <h3>Colores</h3>
           <div className="rejilla-colores">
             {PIEZAS.map((p) => (
               <label key={p.clave}>
-                <input type="color" value={avatar[p.clave]} onChange={(e) => cambiar({ [p.clave]: e.target.value })} />
+                <input type="color" value={avatar[p.clave]} onChange={(e) => cambiar({ [p.clave]: e.target.value, ...(p.clave === 'maillot' || p.clave === 'franja' || p.clave === 'culotte' ? { equipacion: undefined } : {}) })} />
                 {p.nombre}
               </label>
             ))}

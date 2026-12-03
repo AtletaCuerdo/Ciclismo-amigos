@@ -5574,3 +5574,22 @@ a.boton-secundario {
 .aviso-vestuario .boton-principal {
   width: 100%;
 }
+.tienda-maillot {
+  width: 34px;
+  height: 40px;
+  border-radius: 8px 8px 6px 6px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.equipacion.ancha {
+  width: 104px;
+  height: 76px;
+  text-align: center;
+}
+.equipacion.ancha span {
+  font-size: 10px;
+  line-height: 1.25;
+}
+.equipacion.elegida {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px var(--acento, #38bdf8);
+}

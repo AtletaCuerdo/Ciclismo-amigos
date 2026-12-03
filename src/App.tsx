@@ -1,4 +1,5 @@
 import { cargarGraficos, guardarGraficos, type Graficos } from './recorrido/graficos';
+import { equipacionTiendaPorId, ponerEquipacion } from './recorrido/equipacionesTienda';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
 import type { RangoPotencia } from './ble/parsers';
@@ -36,6 +37,8 @@ import {
   comprarMaterial,
   materialPorId,
   regalarMaterial,
+  comprarEquipacion,
+  tieneEquipacion,
   tieneMaterial,
   existencias,
   monedasGanadas,
@@ -2613,6 +2616,13 @@ export default function App() {
     const p = perfilRef.current;
     cambiarPerfil({ ...p, avatar: { ...p.avatar, ...avatar }, despensa: comprarMaterial(p.despensa, id) });
   };
+  const comprarEquipacionRef = useRef((_id: string) => {});
+  comprarEquipacionRef.current = (id: string) => {
+    const e = equipacionTiendaPorId(id);
+    if (!e || saldo < e.precio) return;
+    const p = perfilRef.current;
+    cambiarPerfil({ ...p, avatar: { ...p.avatar, ...ponerEquipacion(id) }, despensa: comprarEquipacion(p.despensa, id) });
+  };
   // Lo que ya se llevaba antes de existir la tienda se regala (sin gastar RideCoins). Con cuenta,
   // después de sincronizar: antes, el perfil podía ser el de por defecto (navegador sin datos)
   useEffect(() => {
@@ -2897,7 +2907,7 @@ export default function App() {
             <button className="accion accion-tienda" onClick={() => setPantalla('tienda')}>
               <span className="accion-icono" aria-hidden><Moneda /></span>
               <strong>Tienda · {saldo.toLocaleString('es-ES')} RideCoins</strong>
-              <span>Gana RideCoins rodando y cámbialos por geles, ruedas, cascos y bicis más rápidas</span>
+              <span>Gana RideCoins rodando y cámbialos por geles, ruedas, cascos, bicis más rápidas y equipaciones</span>
             </button>
             <button className="accion accion-rankings" onClick={() => setPantalla('rankings')}>
               <span className="accion-icono" aria-hidden>🏆</span>
@@ -3032,6 +3042,7 @@ export default function App() {
           onVolver={volver}
           saldo={saldo}
           onComprarMaterial={(id, avatar) => comprarMaterialRef.current(id, avatar)}
+          onComprarEquipacion={(id) => comprarEquipacionRef.current(id)}
           graficosNuevos={graficos === 'nuevos'}
           nombre={nombreVisible}
         />
@@ -3060,6 +3071,14 @@ export default function App() {
             }
             if (!window.confirm(`¿Comprar ${m.nombre} por ${m.precio} RideCoins? Te lo pones ya y es tuyo para siempre.`)) return;
             comprarMaterialRef.current(m.id, poner);
+          }}
+          onEquipacion={(e) => {
+            if (tieneEquipacion(perfil.despensa, e.id)) {
+              cambiarPerfil({ ...perfil, avatar: { ...perfil.avatar, ...ponerEquipacion(e.id) } });
+              return;
+            }
+            if (!window.confirm(`¿Comprar la equipación «${e.nombre}» por ${e.precio} RideCoins? Te la pones ya y es tuya para siempre.`)) return;
+            comprarEquipacionRef.current(e.id);
           }}
         />
       )}
