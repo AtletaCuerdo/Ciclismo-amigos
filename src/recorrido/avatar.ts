@@ -91,6 +91,20 @@ export interface Perfil {
    * cuenta para que «Tu semana con TriCoach» salga en todos tus aparatos tras conectar en uno.
    */
   tricoach?: string;
+  /** Nombre con el que te ven tus amigos (el de «Poner nombre»). Va con la cuenta para que salga igual en todos tus aparatos. */
+  apodo?: string;
+  /** Cuándo se cambió el apodo: entre dos aparatos gana el cambio más reciente, aunque el resto del perfil sea más viejo. */
+  apodoT?: number;
+}
+
+/** El apodo más reciente entre dos perfiles (el de aquí y el de la nube). */
+export function apodoMasNuevo(a: { apodo?: unknown; apodoT?: unknown } | undefined, b: { apodo?: unknown; apodoT?: unknown } | undefined): Pick<Perfil, 'apodo' | 'apodoT'> {
+  const ok = (x: typeof a) => (x && typeof x.apodo === 'string' && x.apodo.trim() ? { apodo: x.apodo.trim().slice(0, 30), apodoT: Number(x.apodoT) || 0 } : null);
+  const A = ok(a);
+  const B = ok(b);
+  if (!A) return B ?? {};
+  if (!B) return A;
+  return B.apodoT > A.apodoT ? B : A;
 }
 
 /** Token de TriCoach válido (64 letras hexadecimales) o nada. */
@@ -230,6 +244,8 @@ export function cargarPerfil(): Perfil {
         ...edadSexo(g),
         ...(g.despensa ? { despensa: normalizarDespensa(g.despensa) } : {}),
         ...(tokenTricoachValido(g.tricoach) ? { tricoach: g.tricoach } : {}),
+        // Apodo; si aún no estaba en el perfil, el que se puso en este aparato (antes solo se guardaba aquí)
+        ...apodoMasNuevo(g, { apodo: localStorage.getItem('rodillos.nombreCiclista') ?? '', apodoT: 0 }),
       };
     }
   } catch {

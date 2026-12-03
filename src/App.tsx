@@ -75,7 +75,7 @@ import {
   type Entrenamiento,
   type Tramo,
 } from './entrenamientos/tipos';
-import { EMOJI_MS, cargarNombre, guardarNombre, useConectados, useSalida, type Ciclista, type EntrenoPublicado } from './multijugador/useSalida';
+import { EMOJI_MS, guardarNombre, useConectados, useSalida, type Ciclista, type EntrenoPublicado } from './multijugador/useSalida';
 import { cargarAjustes, guardarAjustes, palancaNovoForce, potenciaDeAjustes, presetNovoForce } from './potenciaVirtual';
 import {
   avatarAleatorio,
@@ -1491,7 +1491,17 @@ export default function App() {
 
   // ---- Rodar con los amigos ----
   // Nombre con el que te ven (el guardado o, si no hay, el de la cuenta)
-  const [nombreSalida, setNombreSalida] = useState(cargarNombre);
+  // Va en el perfil (apodo), que se sincroniza con la cuenta: se cambia en un aparato y sale igual en todos
+  const nombreSalida = perfil.apodo ?? '';
+  const setNombreSalida = (n: string) => {
+    const apodo = n.trim().slice(0, 30);
+    guardarNombre(apodo);
+    if (apodo !== (perfilRef.current.apodo ?? '')) cambiarPerfil({ ...perfilRef.current, apodo, apodoT: Date.now() });
+  };
+  // Lo que llega de otro aparato también se apunta en este (copia de siempre, por si acaso)
+  useEffect(() => {
+    if (perfil.apodo) guardarNombre(perfil.apodo);
+  }, [perfil.apodo]);
   const nombreVisible = nombreSalida.trim() || usuario?.nombre || '';
   // En el inicio se ve quién está rodando ahora mismo (sin unirse)
   const conectados = useConectados(pantalla === 'inicio' && !enRecorrido, SALAS);
@@ -1802,7 +1812,6 @@ export default function App() {
     if (!autor) autor = window.prompt('¿Con qué nombre verán tus amigos este entrenamiento?')?.trim().slice(0, 30) ?? '';
     if (!autor) throw new Error('Hace falta un nombre para compartirlo.');
     if (!nombreSalida.trim()) {
-      guardarNombre(autor);
       setNombreSalida(autor);
     }
     await compartidos.compartir(e, autor);
@@ -2863,10 +2872,7 @@ export default function App() {
             conectados={conectados.ciclistas}
             error={conectados.error}
             nombre={nombreVisible}
-            onCambiarNombre={(n) => {
-              guardarNombre(n);
-              setNombreSalida(n);
-            }}
+            onCambiarNombre={setNombreSalida}
             onRodarJunto={rodarJuntoA}
           />
 

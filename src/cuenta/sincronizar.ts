@@ -15,7 +15,7 @@
 import { establecerEspejo, guardarEntrenoLocal, listarEntrenos, cargarEntreno, borrarEntreno as borrarLocal } from '../entrenamiento/almacen';
 import type { Entreno, EntrenoGuardado, Muestra } from '../entrenamiento/tipos';
 import type { Entrenamiento } from '../entrenamientos/tipos';
-import { edadSexo, normalizarAvatar, tokenTricoachValido, type Perfil } from '../recorrido/avatar';
+import { apodoMasNuevo, edadSexo, normalizarAvatar, tokenTricoachValido, type Perfil } from '../recorrido/avatar';
 import { mezclarDespensa, normalizarDespensa } from '../entrenamiento/ridecoins';
 import { claveBorradoPropio, leerPropiosBorrados, olvidarPropiosBorrados } from '../entrenamientos/propios';
 
@@ -130,19 +130,24 @@ export class Nube {
         ...edadSexo(local.perfil),
         ...edadSexo(nubePerfil),
         despensa: mezclarDespensa(local.perfil.despensa, nubePerfil.despensa),
+        // El apodo: el cambiado más tarde, en este aparato o en otro
+        ...apodoMasNuevo(local.perfil, nubePerfil),
         // La conexión con TriCoach: la de la nube o, si no hay, la de este aparato
         ...((tokenTricoachValido(nubePerfil.tricoach) ?? local.perfil.tricoach)
           ? { tricoach: tokenTricoachValido(nubePerfil.tricoach) ?? local.perfil.tricoach }
           : {}),
       };
       // Lo comprado o tomado en este aparato y aún no subido
-      if (JSON.stringify(r.perfil.despensa) !== JSON.stringify(normalizarDespensa(nubePerfil.despensa))) {
+      if (
+        JSON.stringify(r.perfil.despensa) !== JSON.stringify(normalizarDespensa(nubePerfil.despensa)) ||
+        r.perfil.apodo !== nubePerfil.apodo
+      ) {
         await this.subirPerfil(r.perfil);
       }
     } else {
       // Este aparato manda, pero sin perder lo comprado o tomado en otro
-      const p = { ...local.perfil, despensa: mezclarDespensa(local.perfil.despensa, nubePerfil?.despensa) };
-      if (JSON.stringify(p.despensa) !== JSON.stringify(normalizarDespensa(local.perfil.despensa))) r.perfil = p;
+      const p = { ...local.perfil, despensa: mezclarDespensa(local.perfil.despensa, nubePerfil?.despensa), ...apodoMasNuevo(local.perfil, nubePerfil) };
+      if (JSON.stringify(p.despensa) !== JSON.stringify(normalizarDespensa(local.perfil.despensa)) || p.apodo !== local.perfil.apodo) r.perfil = p;
       await this.subirPerfil(p);
     }
 
