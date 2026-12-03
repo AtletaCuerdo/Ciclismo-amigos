@@ -8,6 +8,7 @@ import {
   tss,
   type Bloque,
   type Categoria,
+  type Parte,
   type Entrenamiento,
 } from '../entrenamientos/tipos';
 import { GraficaEntrenamiento } from './GraficaEntrenamiento';
@@ -134,6 +135,7 @@ function EditorBloque({ b, onCambiar, unidad, ftp }: { b: Bloque; onCambiar: (b:
       </div>
     );
   }
+  if (b.tipo === 'serie') return <EditorSerie b={b} onCambiar={onCambiar} unidad={unidad} ftp={ftp} />;
   if (b.tipo === 'rampa') {
     return (
       <div className="campos-bloque">
@@ -156,6 +158,123 @@ function EditorBloque({ b, onCambiar, unidad, ftp }: { b: Bloque; onCambiar: (b:
       <span>a</span>
       {P(b.offPotencia, (v) => onCambiar({ ...b, offPotencia: v }))}
       <Horquilla valor={b.horquilla} onCambiar={(h) => onCambiar(conHorquilla(b, h))} />
+      <button
+        className="boton-secundario boton-mini"
+        title="Añade una parte más a cada repetición (p. ej. 5 × (4′ + 20″ + 3′ + 2′))"
+        onClick={() =>
+          onCambiar({
+            tipo: 'serie',
+            repeticiones: b.repeticiones,
+            partes: [
+              { duracionS: b.onS, potencia: b.onPotencia },
+              { duracionS: b.offS, potencia: b.offPotencia },
+              { duracionS: 60, potencia: b.offPotencia },
+            ],
+            ...(b.horquilla ? { horquilla: b.horquilla } : {}),
+          })
+        }
+      >
+        + Parte
+      </button>
+    </div>
+  );
+}
+
+/** «4′», «20″», «1′30″». */
+function textoDuracion(s: number) {
+  const m = Math.floor(s / 60);
+  const seg = Math.round(s % 60);
+  return m && seg ? `${m}′${seg}″` : m ? `${m}′` : `${seg}″`;
+}
+
+/** Resumen de una serie: «5 × (4′ a 200 W + 20″ a 200 W + 3′ a 220 W + 2′ a 160 W)». */
+function textoSerie(b: Extract<Bloque, { tipo: 'serie' }>, unidad: Unidad, ftp: number) {
+  const pot = (pct: number) => (unidad === 'w' ? `${Math.round((pct * ftp) / 100)} W` : `${pct} %`);
+  const partes = b.partes.map((p) =>
+    p.hasta !== undefined ? `${textoDuracion(p.duracionS)} de ${pot(p.potencia)} a ${pot(p.hasta)}` : `${textoDuracion(p.duracionS)} a ${pot(p.potencia)}`,
+  );
+  return `${b.repeticiones} × (${partes.join(' + ')})`;
+}
+
+/** Serie de varias partes: se repite N veces; cada parte, fija o en rampa, se puede mover o quitar. */
+function EditorSerie({ b, onCambiar, unidad, ftp }: { b: Extract<Bloque, { tipo: 'serie' }>; onCambiar: (b: Bloque) => void; unidad: Unidad; ftp: number }) {
+  const P = (pct: number, cambiar: (v: number) => void, sufijoPct = '%') => (
+    <Potencia pct={pct} onCambiar={cambiar} unidad={unidad} ftp={ftp} sufijoPct={sufijoPct} />
+  );
+  // Sube al mover o quitar partes: así cada campo se rehace con su valor (si no, se quedaría el texto de otra)
+  const [gen, setGen] = useState(0);
+  const partes = (ps: Parte[], reordenar = false) => {
+    if (reordenar) setGen((g) => g + 1);
+    onCambiar({ ...b, partes: ps });
+  };
+  const cambiar = (i: number, p: Parte) => partes(b.partes.map((x, k) => (k === i ? p : x)));
+  const mover = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= b.partes.length) return;
+    const ps = [...b.partes];
+    [ps[i], ps[j]] = [ps[j], ps[i]];
+    partes(ps, true);
+  };
+  return (
+    <div className="editor-serie">
+      <div className="campos-bloque">
+        <span>Repetir</span>
+        <Numero valor={b.repeticiones} min={1} max={50} sufijo="veces" onCambiar={(v) => onCambiar({ ...b, repeticiones: Math.round(v) })} />
+        <Horquilla valor={b.horquilla} onCambiar={(h) => onCambiar(conHorquilla(b, h))} />
+      </div>
+      <ol className="partes-serie">
+        {b.partes.map((p, i) => (
+          <li key={`${gen}-${i}`} className="parte-serie">
+            <span className="numero-parte">{i + 1}</span>
+            <Duracion s={p.duracionS} onCambiar={(v) => cambiar(i, { ...p, duracionS: v })} />
+            {p.hasta === undefined ? (
+              <>
+                <span>a</span>
+                {P(p.potencia, (v) => cambiar(i, { ...p, potencia: v }), '% FTP')}
+              </>
+            ) : (
+              <>
+                <span>de</span>
+                {P(p.potencia, (v) => cambiar(i, { ...p, potencia: v }))}
+                <span>a</span>
+                {P(p.hasta, (v) => cambiar(i, { ...p, hasta: v }), '% FTP')}
+              </>
+            )}
+            <span className="acciones-fila">
+              <button
+                className="boton-secundario boton-mini"
+                title={p.hasta === undefined ? 'Convertir en rampa' : 'Convertir en potencia fija'}
+                onClick={() => cambiar(i, p.hasta === undefined ? { ...p, hasta: p.potencia } : { duracionS: p.duracionS, potencia: p.potencia })}
+              >
+                {p.hasta === undefined ? '↗ Rampa' : '→ Fija'}
+              </button>
+              <button className="boton-icono" onClick={() => mover(i, -1)} aria-label="Subir parte">↑</button>
+              <button className="boton-icono" onClick={() => mover(i, 1)} aria-label="Bajar parte">↓</button>
+              <button
+                className="boton-icono boton-peligro"
+                onClick={() => partes(b.partes.filter((_, k) => k !== i), true)}
+                disabled={b.partes.length <= 1}
+                aria-label="Quitar parte"
+              >
+                ✕
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="pie-serie">
+        <button
+          className="boton-secundario boton-mini"
+          onClick={() => {
+            const u = b.partes[b.partes.length - 1];
+            partes([...b.partes, { duracionS: u?.duracionS ?? 60, potencia: u?.hasta ?? u?.potencia ?? 75 }]);
+          }}
+          disabled={b.partes.length >= 20}
+        >
+          + Añadir parte
+        </button>
+        <span className="resumen-serie">{textoSerie(b, unidad, ftp)}</span>
+      </div>
     </div>
   );
 }
@@ -169,7 +288,7 @@ function leerUnidad(): Unidad {
   }
 }
 
-const NOMBRE_BLOQUE = { constante: 'Constante', rampa: 'Rampa', intervalos: 'Series' } as const;
+const NOMBRE_BLOQUE = { constante: 'Constante', rampa: 'Rampa', intervalos: 'Series', serie: 'Series de varias partes' } as const;
 
 export function EditorEntrenamientos({
   propios,
@@ -363,6 +482,30 @@ export function EditorEntrenamientos({
           }
         >
           + Series
+        </button>
+        <button
+          className="boton-secundario"
+          title="Bloque que se repite con las partes que quieras: 5 × (4′ + 20″ + 3′ + 2′)"
+          onClick={() =>
+            setEditando({
+              ...e,
+              bloques: [
+                ...e.bloques,
+                {
+                  tipo: 'serie',
+                  repeticiones: 4,
+                  partes: [
+                    { duracionS: 240, potencia: 90 },
+                    { duracionS: 20, potencia: 90 },
+                    { duracionS: 180, potencia: 100 },
+                    { duracionS: 120, potencia: 60 },
+                  ],
+                },
+              ],
+            })
+          }
+        >
+          + Series de varias partes
         </button>
       </div>
 

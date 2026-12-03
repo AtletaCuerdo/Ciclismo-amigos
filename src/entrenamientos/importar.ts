@@ -187,7 +187,7 @@ export async function importarArchivo(archivo: File, ftpCiclista: number): Promi
   const total = duracionTotal(desplegar(bloques));
   if (total > 6 * 3600) throw new Error('dura más de 6 horas');
   const fuera = bloques.some((b) =>
-    b.tipo === 'constante' ? b.potencia > 300 : b.tipo === 'rampa' ? Math.max(b.desde, b.hasta) > 300 : b.onPotencia > 300,
+    b.tipo === 'constante' ? b.potencia > 300 : b.tipo === 'rampa' ? Math.max(b.desde, b.hasta) > 300 : b.tipo === 'serie' ? b.partes.some((p) => Math.max(p.potencia, p.hasta ?? 0) > 300) : b.onPotencia > 300,
   );
   if (fuera) avisos.push('Hay potencias por encima del 300 % del FTP: revisa que el archivo esté bien.');
 

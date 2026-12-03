@@ -40,7 +40,20 @@ export type Bloque =
       offPotencia: number;
       /** Horquilla de la parte dura (W): ver `Tramo.horquilla`. */
       horquilla?: number;
-    };
+    }
+  /**
+   * Serie de varias partes que se repite: 5 × (4′ a 200 W + 20″ a 200 W + 3′ a 220 W + 2′ a 160 W).
+   * Cada parte es fija (`potencia`) o una rampa (de `potencia` a `hasta`).
+   */
+  | { tipo: 'serie'; repeticiones: number; partes: Parte[]; /** Horquilla (W) de las partes duras. */ horquilla?: number };
+
+/** Una parte de una serie (potencias en % del FTP). */
+export interface Parte {
+  duracionS: number;
+  potencia: number;
+  /** Si está, la parte es una rampa de `potencia` a `hasta`. */
+  hasta?: number;
+}
 
 /** Horquillas que se pueden elegir (W arriba y abajo). */
 export const HORQUILLAS = [5, 10, 15, 20] as const;
@@ -103,7 +116,15 @@ export function desplegar(bloques: Bloque[], horquillaGeneral = 0): Tramo[] {
   for (const b of bloques) {
     if (b.tipo === 'constante') anadir(b.duracionS, b.potencia, b.potencia, b.libre, b.horquilla);
     else if (b.tipo === 'rampa') anadir(b.duracionS, b.desde, b.hasta, false, 0);
-    else {
+    else if (b.tipo === 'serie') {
+      for (let i = 0; i < b.repeticiones; i++)
+        for (const p of b.partes) {
+          const rampa = p.hasta !== undefined && p.hasta !== p.potencia;
+          // La horquilla del bloque solo va a las partes duras (las de recuperación se quedan fijas)
+          const h = rampa ? 0 : b.horquilla && esDuro(p.duracionS, p.potencia) ? b.horquilla : undefined;
+          anadir(p.duracionS, p.potencia, rampa ? p.hasta! : p.potencia, false, h);
+        }
+    } else {
       for (let i = 0; i < b.repeticiones; i++) {
         anadir(b.onS, b.onPotencia, b.onPotencia, false, b.horquilla);
         anadir(b.offS, b.offPotencia, b.offPotencia, false, 0);

@@ -48,6 +48,20 @@ export function validar(x: unknown): Entrenamiento | null {
         offPotencia: b.offPotencia,
         ...(num(b.horquilla, 1, 50) ? { horquilla: b.horquilla } : {}),
       });
+    else if (
+      b?.tipo === 'serie' &&
+      num(b.repeticiones, 1, 100) &&
+      Array.isArray(b.partes) &&
+      b.partes.length >= 1 &&
+      b.partes.length <= 20 &&
+      b.partes.every((p) => num(p?.duracionS, 1, 7200) && num(p?.potencia, 0, 300) && (p.hasta === undefined || num(p.hasta, 0, 300)))
+    )
+      bloques.push({
+        tipo: 'serie',
+        repeticiones: b.repeticiones,
+        partes: b.partes.map((p) => ({ duracionS: p.duracionS, potencia: p.potencia, ...(p.hasta !== undefined ? { hasta: p.hasta } : {}) })),
+        ...(num(b.horquilla, 1, 50) ? { horquilla: b.horquilla } : {}),
+      });
     else return null;
   }
   return {
