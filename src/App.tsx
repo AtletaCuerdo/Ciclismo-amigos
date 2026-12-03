@@ -1,3 +1,4 @@
+import { cargarGraficos, guardarGraficos, type Graficos } from './recorrido/graficos';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
 import type { RangoPotencia } from './ble/parsers';
@@ -395,6 +396,7 @@ export default function App() {
     setCalidadEstado(c);
     guardarCalidad(c);
   };
+  const [graficos, setGraficos] = useState<Graficos>(cargarGraficos);
   // Con cuenta, los cambios del perfil se suben a la nube (agrupados: el FTP se teclea)
   const nubeRef = useRef<Nube | null>(null);
   const temporizadorPerfil = useRef<ReturnType<typeof setTimeout>>();
@@ -3030,6 +3032,8 @@ export default function App() {
           onVolver={volver}
           saldo={saldo}
           onComprarMaterial={(id, avatar) => comprarMaterialRef.current(id, avatar)}
+          graficosNuevos={graficos === 'nuevos'}
+          nombre={nombreVisible}
         />
       )}
 
@@ -3156,6 +3160,20 @@ export default function App() {
           <PanelStrava />
           <section className="panel">
             <h2>Gráficos del recorrido</h2>
+            <label className="selector-calidad">
+              Tipo
+              <select
+                value={graficos}
+                onChange={(e) => {
+                  const g = e.target.value as Graficos;
+                  setGraficos(g);
+                  guardarGraficos(g);
+                }}
+              >
+                <option value="clasicos">Clásicos</option>
+                <option value="nuevos">Nuevos (en pruebas)</option>
+              </select>
+            </label>
             <label className="selector-calidad">
               Calidad
               <select value={calidad} onChange={(e) => cambiarCalidad(e.target.value as Calidad)}>
@@ -3295,6 +3313,7 @@ export default function App() {
             }
             avatar={perfil.avatar}
             calidad={calidad}
+            graficos={graficos}
             leerYo={() => ({
               distancia: distanciaRef.current,
               velocidad: pegadoRef.current ? pegadoRef.current.v * 3.6 : velVirtualRef.current,

@@ -678,6 +678,23 @@ la sigue con el entreno en el mismo minuto, Ana sigue de anfitriona allí y pasa
 - Integración con Strava a través del NAS del amigo.
 - Compartir entre amigos los entrenamientos creados.
 
+## Gráficos nuevos (`src/mundo3d`, 02-12)
+
+Opción en Ajustes → Gráficos del recorrido → Tipo: **Clásicos (por defecto)** / Nuevos (en pruebas); también
+`?grafico=nuevo|clasico` (se guarda en `rodillos.graficos`, `recorrido/graficos.ts`). Viene del «Taller 3D»
+(`../RideCrew-Taller 3D`, donde se hacen y miden los cambios gráficos; aquí solo llega lo optimizado).
+- `mundo3d/escena.ts` `EscenaNueva`: mismas órdenes que `EscenaRecorrido` (tipo `Escena3D` en VistaRecorrido, que
+  la carga con `import()`; si falla, `onFallo` y se vuelve a los clásicos). Si se añade una orden a la escena
+  clásica, hay que añadirla también aquí.
+- Usa `recorrido/circuitos`, `trazado`, `perfil`, `paradas` y `cielos` de la web (no copias). Recursos en
+  `public/mundo3d/` (~14 MB); ciclistas y transcodificador basis compartidos con la clásica.
+- Vestuario 3D (`mundo3d/vestuarioWeb.ts`) desde «Tu ciclista» solo con gráficos nuevos; compras con la tienda de
+  RideCoins (`TiendaVestuario`). Avatar: `especie` ('beluga'), `equipacion` (dibujada) y `cascoNuevo` ('aeroRuta')
+  opcionales; los clásicos los ignoran y `escribirAvatar` no los manda a la sala (faltan reglas de Firebase: con
+  permiso del usuario).
+- Calidad automática por equipo (`rendimiento.ts`, `nota4`), resolución adaptable, 30/60 fps, vía ligera en gráficas
+  flojas (`barato.ts`). Sin probar aún con cuenta real, iPad ni Android.
+
 ## Backend decidido
 
 - **Firebase** en la nube para los usuarios, el historial y la salida en grupo. No proponer Supabase.

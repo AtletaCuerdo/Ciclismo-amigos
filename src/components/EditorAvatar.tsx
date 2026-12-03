@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   CASCOS,
   COLORES_PELO,
@@ -28,6 +28,10 @@ interface Props {
   saldo: number;
   /** Compra el material y lo pone a la vez (`avatar`: lo que cambia en el ciclista). */
   onComprarMaterial: (id: string, avatar: Partial<Avatar>) => void;
+  /** Con los gráficos nuevos se puede abrir el vestuario 3D (beluga, equipaciones dibujadas…). */
+  graficosNuevos?: boolean;
+  /** Nombre que se dibuja en la equipación (vestuario). */
+  nombre?: string;
 }
 
 type ClaveColor = 'maillot' | 'franja' | 'culotte' | 'casco' | 'bici' | 'bici2';
@@ -75,7 +79,7 @@ function Opciones<T extends string>({
 }
 
 /** Personalización completa del ciclista, con vista previa 3D. */
-export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, saldo, onComprarMaterial }: Props) {
+export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, saldo, onComprarMaterial, graficosNuevos, nombre }: Props) {
   const { avatar } = perfil;
   const cambiar = (parcial: Partial<Avatar>) => onCambiar({ ...perfil, avatar: { ...avatar, ...parcial } });
   const precio = (tipo: TipoMaterial) => (v: string) =>
@@ -104,6 +108,55 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
   };
   const [textoFtp, setTextoFtp] = useState(String(perfil.ftp));
 
+  // Vestuario de los gráficos nuevos (su código solo se descarga al abrirlo)
+  const ultimo = useRef({ perfil, saldo, onCambiar, onComprarMaterial });
+  ultimo.current = { perfil, saldo, onCambiar, onComprarMaterial };
+  const [vestuario, setVestuario] = useState<'no' | 'abriendo' | 'abierto'>('no');
+  const quitarVestuario = useRef<(() => void) | null>(null);
+  useEffect(() => () => quitarVestuario.current?.(), []);
+  const abrirVestuario = async () => {
+    if (vestuario !== 'no') return;
+    setVestuario('abriendo');
+    try {
+      const { abrirVestuario: abrir } = await import('../mundo3d/vestuarioWeb');
+      const tipos = { modelo: 'bici', ruedas: 'ruedas', cascoModelo: 'casco' } as const;
+      const material = (grupo: string, id: string) =>
+        grupo in tipos ? materialPorId(`${tipos[grupo as keyof typeof tipos]}:${id}`) : undefined;
+      setVestuario('abierto');
+      quitarVestuario.current = abrir({
+        avatar: ultimo.current.perfil.avatar,
+        nombre: nombre ?? '',
+        tienda: {
+          precio: (grupo, id) => {
+            const m = material(grupo, id);
+            return m && !tieneMaterial(ultimo.current.perfil.despensa, m.tipo, m.valor) ? m.precio : null;
+          },
+          elegir: (grupo, id) => {
+            const { perfil: p, saldo: s, onComprarMaterial: comprar } = ultimo.current;
+            const m = material(grupo, id);
+            if (!m || tieneMaterial(p.despensa, m.tipo, m.valor)) return true;
+            if (s < m.precio) {
+              window.alert(`${m.nombre}: ${m.precio} RideCoins. Tienes ${s}: te faltan ${m.precio - s}. ¡A rodar!`);
+              return false;
+            }
+            if (!window.confirm(`¿Comprar ${m.nombre} por ${m.precio} RideCoins? (${m.efecto}). Te quedarán ${s - m.precio}.`)) return false;
+            comprar(m.id, {});
+            return true;
+          },
+        },
+        alUsar: (a) => ultimo.current.onCambiar({ ...ultimo.current.perfil, avatar: a }),
+        alCerrar: () => {
+          quitarVestuario.current = null;
+          setVestuario('no');
+        },
+      });
+    } catch (e) {
+      console.error('No se pudo abrir el vestuario', e);
+      window.alert('No se ha podido abrir el vestuario. Comprueba la conexión.');
+      setVestuario('no');
+    }
+  };
+
   return (
     <section className="pantalla">
       <div className="cabecera-pantalla">
@@ -130,6 +183,21 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
         </div>
 
         <div className="controles-avatar">
+          {graficosNuevos && (
+            <div className="aviso-vestuario">
+              <button className="boton-principal" onClick={() => void abrirVestuario()} disabled={vestuario !== 'no'}>
+                {vestuario === 'no' ? '👕 Abrir el vestuario 3D' : 'Abriendo el vestuario…'}
+              </button>
+              <p className="detalle">
+                Gráficos nuevos: equipaciones dibujadas, la beluga y más, en un estudio con mucha más calidad.
+                {avatar.especie === 'beluga'
+                  ? ' Ahora vas de beluga: con los gráficos clásicos te verán como persona.'
+                  : avatar.equipacion
+                    ? ' Llevas una equipación dibujada: los colores de abajo solo se ven con los gráficos clásicos.'
+                    : ''}
+              </p>
+            </div>
+          )}
           <h3>Cuerpo</h3>
           <Opciones
             opciones={[

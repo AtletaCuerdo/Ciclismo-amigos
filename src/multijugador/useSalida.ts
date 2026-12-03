@@ -27,7 +27,10 @@ export const SALA_POR_DEFECTO = 'general';
  * Publica mi avatar en la sala. Si las reglas de Firebase aún no conocen algún campo nuevo
  * (p. ej. la marca de la bici), se publica sin él para que al menos se vean los colores.
  */
-async function escribirAvatar(fb: ModuloFirebase, ref: ReturnType<ModuloFirebase['ref']>, avatar: Avatar) {
+async function escribirAvatar(fb: ModuloFirebase, ref: ReturnType<ModuloFirebase['ref']>, conTodo: Avatar) {
+  // Lo de los gráficos nuevos (beluga, equipación, cascos nuevos) no se envía: las reglas de Firebase aún no
+  // lo admiten y, si va, rechazan el avatar entero (los demás no verían ni los colores)
+  const { especie: _e, equipacion: _q, cascoNuevo: _c, ...avatar } = conTodo;
   try {
     await fb.set(ref, avatar);
   } catch {
