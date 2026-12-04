@@ -604,6 +604,21 @@ MyWhoosh son socios de Strava). Reglas nuevas (`quedada.va`, `intensidad`), prob
 cuentas en el navegador: unirse a su entreno, intensidad de Beto → Ana, bloque atrás, Beto no salta, Ana se va al Faro y Beto
 la sigue con el entreno en el mismo minuto, Ana sigue de anfitriona allí y pasa el mando a Beto (se mantiene).
 
+04-12: voz (sesión de Jesús con Pablo y Luis): se cortaba al girar en un cruce y al pasar por meta, tardaba 5-10 min en
+volver, y con tres Pablo y Luis no se oían entre ellos (los dos oían a Jesús). Causas: 1) al cambiar de sala (o con un corte
+de internet: estado `sin-conexion`) App colgaba todas las llamadas y volvía a llamar; 2) si una oferta o respuesta se perdía
+(buzón vaciado al entrar, `remove(buzon)`) nadie volvía a llamar: solo se reintentaba con `failed`, nunca con una llamada a
+medias ni con `disconnected`. Ahora (voz.ts): `cambiarCanal` (otra sala: las llamadas SIGUEN, solo cambian presencia y
+buzón; `vozSalaRef` en App) y `reanunciar` (tras un corte); vigilante cada 4 s (`vigilar`): llama a quien está sin llamada,
+y si una lleva sin conectar 12 s (el que llama) / 25 s (el otro) o 6 s en `disconnected`, se cuelga y se vuelve a llamar; a
+quien no está en la lista de la voz se le cuelga a los 30 s (no al momento). Mensajes con número de intento (`{ n, d }` en
+`datos`, `envolver`/`desenvolver`; sin reglas nuevas) para no mezclar respuestas de una llamada vieja. El buzón ya no se vacía
+al entrar: solo se tiran los mensajes de > 5 min. Probado (`pruebas/voz-grupo.html`, salas en memoria y micros falsos): cambio
+de circuito con 3 s de diferencia → misma llamada, conectada; oferta perdida → conecta sola (~15 s); tres a la vez todos con
+todos; quien se va a otro circuito se cuelga a los ~30 s. Sin TURN: si dos aparatos están tras redes que no se dejan conectar
+directamente (datos móviles, algunas fibras), ese par no se oirá nunca; haría falta TURN (Cloudflare Realtime TURN con
+credenciales que dé el Worker; pendiente de que Jesús lo quiera).
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

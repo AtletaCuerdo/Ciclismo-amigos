@@ -1644,6 +1644,7 @@ export default function App() {
     const fb = fbVozRef.current;
     if (!fb || salida.estado !== 'dentro' || !salida.miUid || vozRef.current) return;
     vozQueridaRef.current = true;
+    vozSalaRef.current = CIRCUITO.sala;
     const v = new Voz(
       canalFirebase(fb, CIRCUITO.sala, salida.miUid),
       salida.miUid,
@@ -1667,12 +1668,25 @@ export default function App() {
     if (v) void v.apagar(querida).then(() => !querida && soltarReserva(reserva));
     else if (!querida) soltarReserva(reserva);
   };
-  // Fuera de la salida (o cambiando de circuito) se cuelga; al volver a entrar, si la querías, se enciende
+  // Fuera del recorrido se cuelga. Al cambiar de circuito o con un corte de internet NO: la voz va
+  // directa entre aparatos y sigue; al entrar en la sala nueva solo cambia por dónde se encuentran
+  // (antes se colgaba y se volvía a llamar, y a veces tardaba minutos en volver)
+  const vozSalaRef = useRef<string | null>(null);
   useEffect(() => {
-    if (salida.estado !== 'dentro' || !enRecorrido) {
-      if (vozRef.current) apagarVoz(enRecorrido && vozQueridaRef.current);
-      else if (!enRecorrido) soltarReserva(reservaMicroRef.current);
-    } else if (vozQueridaRef.current && !vozRef.current) encenderVoz();
+    if (!enRecorrido) {
+      if (vozRef.current) apagarVoz(false);
+      else soltarReserva(reservaMicroRef.current);
+      vozSalaRef.current = null;
+      return;
+    }
+    if (salida.estado !== 'dentro' || !salida.miUid) return;
+    const v = vozRef.current;
+    const fb = fbVozRef.current;
+    if (v && fb) {
+      if (vozSalaRef.current !== CIRCUITO.sala) void v.cambiarCanal(canalFirebase(fb, CIRCUITO.sala, salida.miUid));
+      else v.reanunciar();
+      vozSalaRef.current = CIRCUITO.sala;
+    } else if (vozQueridaRef.current && !v) encenderVoz();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salida.estado, enRecorrido]);
 

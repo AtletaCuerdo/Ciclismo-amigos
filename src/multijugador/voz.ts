@@ -128,7 +128,20 @@ interface Par {
   /** Candidatos que llegan antes que la oferta o la respuesta. */
   pendientes: RTCIceCandidateInit[];
   llamo: boolean;
+  /** Número de este intento de conexión: los mensajes de otro intento (viejos) no se mezclan. */
+  n: string;
+  /** Desde cuándo está sin conectar (0: conectado). */
+  malDesde: number;
+  creado: number;
 }
+
+/** Mensaje con el número de intento: { n, d } (las versiones de antes mandaban solo d). */
+const envolver = (n: string, d: unknown) => JSON.stringify({ n, d });
+function desenvolver(datos: string): { n?: string; d: unknown } {
+  const x = JSON.parse(datos);
+  return x && typeof x === 'object' && 'd' in x && typeof x.n === 'string' ? { n: x.n, d: x.d } : { d: x };
+}
+const nuevoN = () => Math.random().toString(36).slice(2, 10);
 
 export class Voz {
   private micro: MediaStream | null = null;
@@ -140,6 +153,10 @@ export class Voz {
   private reloj: ReturnType<typeof setInterval> | null = null;
   private estado: EstadoVoz = { ...ESTADO_VOZ_APAGADA };
   private hablando = new Set<string>();
+  /** Vigilante: reconecta solo lo que se ha caído o se ha quedado a medias. */
+  private vigilante: ReturnType<typeof setInterval> | null = null;
+  /** Desde cuándo no está en la lista de la voz cada uno (al cambiar de circuito se le espera). */
+  private ausentes = new Map<string, number>();
 
   constructor(
     private canal: CanalVoz,
@@ -204,8 +221,7 @@ export class Voz {
       this.reserva.ctx = this.ctx;
     }
     this.nivelYo = this.medidor(this.micro) ?? null;
-    this.cancelar.push(this.canal.alRecibir((s) => void this.recibir(s)));
-    this.cancelar.push(this.canal.alCambiarPresentes((lista) => this.actualizarPresentes(lista)));
+    this.escucharCanal();
     try {
       await this.canal.anunciar({ nombre: this.nombre, mudo: false });
     } catch {
@@ -215,13 +231,83 @@ export class Voz {
     }
     // Quién está hablando (yo y los demás), 5 veces por segundo
     this.reloj = setInterval(() => this.medirHablando(), 200);
+    this.vigilante = setInterval(() => this.vigilar(), 4000);
     this.avisar({ activa: true, conectando: false, mudo: false });
+  }
+
+  private escucharCanal() {
+    this.cancelar.push(this.canal.alRecibir((s) => void this.recibir(s)));
+    this.cancelar.push(this.canal.alCambiarPresentes((lista) => this.actualizarPresentes(lista)));
+  }
+
+  /**
+   * Otra sala (cambio de circuito con el grupo): las llamadas que ya hay SIGUEN (la voz va directa
+   * entre aparatos); solo cambia por dónde se encuentran. Antes se colgaba y se volvía a llamar, y a
+   * veces no volvía a conectar.
+   */
+  async cambiarCanal(nuevo: CanalVoz) {
+    if (!this.estado.activa) return;
+    for (const c of this.cancelar) c();
+    this.cancelar = [];
+    await this.canal.retirar().catch(() => undefined);
+    this.canal = nuevo;
+    this.escucharCanal();
+    await this.canal.anunciar({ nombre: this.nombre, mudo: this.estado.mudo }).catch(() => undefined);
+  }
+
+  /** Tras un corte de internet: vuelvo a decir que estoy (el servidor me quitó al cortarse). */
+  reanunciar() {
+    if (this.estado.activa) void this.canal.anunciar({ nombre: this.nombre, mudo: this.estado.mudo }).catch(() => undefined);
+  }
+
+  /**
+   * Cada 4 s: llama a quien está y no tiene llamada, vuelve a llamar si una se ha quedado a medias o
+   * caída (el de uid menor; el otro la cuelga para aceptar la nueva) y cuelga a quien lleva 30 s
+   * fuera de la voz.
+   */
+  private vigilar() {
+    const ahora = Date.now();
+    const ahi = new Set(this.presentes.map((p) => p.uid));
+    for (const uid of [...this.pares.keys()]) {
+      if (ahi.has(uid)) {
+        this.ausentes.delete(uid);
+        continue;
+      }
+      if (!this.ausentes.has(uid)) this.ausentes.set(uid, ahora);
+      else if (ahora - this.ausentes.get(uid)! > 30000) {
+        this.ausentes.delete(uid);
+        this.colgar(uid);
+      }
+    }
+    for (const p of this.presentes) {
+      if (p.uid === this.miUid) continue;
+      const par = this.pares.get(p.uid);
+      const llamoYo = this.miUid < p.uid;
+      if (!par) {
+        if (llamoYo) void this.llamar(p.uid);
+        continue;
+      }
+      const estado = par.pc.connectionState;
+      if (estado === 'connected') {
+        par.malDesde = 0;
+        continue;
+      }
+      par.malDesde ||= ahora;
+      const limite = estado === 'disconnected' ? 6000 : llamoYo ? 12000 : 25000;
+      if (ahora - par.malDesde < limite) continue;
+      this.colgar(p.uid);
+      if (llamoYo) void this.llamar(p.uid);
+    }
+    this.avisar();
   }
 
   /** @param guardarMicro deja el micro abierto para la próxima conexión (cambio de circuito). */
   async apagar(guardarMicro = false) {
     if (this.reloj) clearInterval(this.reloj);
     this.reloj = null;
+    if (this.vigilante) clearInterval(this.vigilante);
+    this.vigilante = null;
+    this.ausentes.clear();
     for (const c of this.cancelar) c();
     this.cancelar = [];
     for (const uid of [...this.pares.keys()]) this.colgar(uid);
@@ -252,9 +338,8 @@ export class Voz {
 
   private actualizarPresentes(lista: Presente[]) {
     this.presentes = lista;
-    const ahi = new Set(lista.map((p) => p.uid));
-    // Los que se han ido
-    for (const uid of [...this.pares.keys()]) if (!ahi.has(uid)) this.colgar(uid);
+    // Los que se han ido no se cuelgan al momento (al cambiar de circuito cada uno llega a la sala
+    // nueva a su tiempo): lo hace el vigilante si siguen fuera 30 s
     // Los nuevos: llama el de uid menor
     for (const p of lista) {
       if (p.uid === this.miUid || this.pares.has(p.uid)) continue;
@@ -263,7 +348,7 @@ export class Voz {
     this.avisar();
   }
 
-  private crearPar(uid: string, llamo: boolean): Par {
+  private crearPar(uid: string, llamo: boolean, n = nuevoN()): Par {
     const pc = new RTCPeerConnection({ iceServers: SERVIDORES_ICE });
     for (const t of this.micro?.getTracks() ?? []) pc.addTrack(t, this.micro!);
     const audio = new Audio();
@@ -272,7 +357,7 @@ export class Voz {
     audio.setAttribute('playsinline', '');
     audio.style.display = 'none';
     document.body.appendChild(audio);
-    const par: Par = { pc, audio, pendientes: [], llamo };
+    const par: Par = { pc, audio, pendientes: [], llamo, n, malDesde: 0, creado: Date.now() };
     pc.ontrack = (ev) => {
       const flujo = ev.streams[0] ?? new MediaStream([ev.track]);
       audio.srcObject = flujo;
@@ -280,13 +365,14 @@ export class Voz {
       par.nivel = this.medidor(flujo);
     };
     pc.onicecandidate = (ev) => {
-      if (ev.candidate) void this.canal.enviar(uid, { de: this.miUid, tipo: 'ice', datos: JSON.stringify(ev.candidate.toJSON()) }).catch(() => undefined);
+      if (ev.candidate)
+        void this.canal.enviar(uid, { de: this.miUid, tipo: 'ice', datos: envolver(par.n, ev.candidate.toJSON()) }).catch(() => undefined);
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') {
-        // Se reintenta desde cero (llama otra vez el de uid menor)
+      if (pc.connectionState === 'failed' && this.pares.get(uid) === par) {
+        // Se reintenta desde cero (llama otra vez el de uid menor; si no, lo hará el vigilante)
         this.colgar(uid);
-        if (this.miUid < uid) setTimeout(() => this.presentes.some((p) => p.uid === uid) && void this.llamar(uid), 3000);
+        if (this.miUid < uid) setTimeout(() => this.presentes.some((p) => p.uid === uid) && !this.pares.has(uid) && void this.llamar(uid), 3000);
       }
       this.avisar();
     };
@@ -295,33 +381,40 @@ export class Voz {
   }
 
   private async llamar(uid: string) {
+    if (this.pares.has(uid)) return;
     const par = this.crearPar(uid, true);
-    const oferta = await par.pc.createOffer();
-    await par.pc.setLocalDescription(oferta);
-    await this.canal.enviar(uid, { de: this.miUid, tipo: 'oferta', datos: JSON.stringify(oferta) });
+    try {
+      const oferta = await par.pc.createOffer();
+      await par.pc.setLocalDescription(oferta);
+      await this.canal.enviar(uid, { de: this.miUid, tipo: 'oferta', datos: envolver(par.n, oferta) });
+    } catch {
+      // Se reintenta con el vigilante
+    }
   }
 
   private async recibir(s: Senal) {
     if (!this.micro || s.de === this.miUid) return;
     try {
+      const { n, d } = desenvolver(s.datos);
       if (s.tipo === 'oferta') {
         // Una oferta nueva sustituye a la conexión que hubiera con él
         if (this.pares.has(s.de)) this.colgar(s.de);
-        const par = this.crearPar(s.de, false);
-        await par.pc.setRemoteDescription(JSON.parse(s.datos));
+        const par = this.crearPar(s.de, false, n ?? nuevoN());
+        await par.pc.setRemoteDescription(d as RTCSessionDescriptionInit);
         const respuesta = await par.pc.createAnswer();
         await par.pc.setLocalDescription(respuesta);
-        await this.canal.enviar(s.de, { de: this.miUid, tipo: 'respuesta', datos: JSON.stringify(respuesta) });
+        await this.canal.enviar(s.de, { de: this.miUid, tipo: 'respuesta', datos: envolver(par.n, respuesta) });
         await this.vaciarPendientes(par);
       } else if (s.tipo === 'respuesta') {
         const par = this.pares.get(s.de);
-        if (!par || par.pc.signalingState !== 'have-local-offer') return;
-        await par.pc.setRemoteDescription(JSON.parse(s.datos));
+        // Respuesta a otro intento (uno viejo): fuera
+        if (!par || (n && n !== par.n) || par.pc.signalingState !== 'have-local-offer') return;
+        await par.pc.setRemoteDescription(d as RTCSessionDescriptionInit);
         await this.vaciarPendientes(par);
       } else {
         const par = this.pares.get(s.de);
-        const c = JSON.parse(s.datos) as RTCIceCandidateInit;
-        if (!par) return;
+        const c = d as RTCIceCandidateInit;
+        if (!par || (n && n !== par.n)) return;
         if (par.pc.remoteDescription) await par.pc.addIceCandidate(c);
         else par.pendientes.push(c);
       }
@@ -412,11 +505,12 @@ export function canalFirebase(fb: Fb, sala: string, uid: string): CanalVoz {
       await fb.push(fb.ref(fb.db, `salas/${sala}/vozSenales/${para}`), { ...s, t: fb.serverTimestamp() });
     },
     alRecibir(cb) {
-      // Lo que quedara de otra vez, fuera; luego cada mensaje se lee y se borra
-      void fb.remove(buzon).catch(() => undefined);
+      // Cada mensaje se lee y se borra. Los muy viejos (de otra vez) se borran sin usarlos. Antes se
+      // vaciaba el buzón entero al entrar y a veces se llevaba por delante una llamada recién llegada.
       return fb.onChildAdded(buzon, (snap) => {
         const v = snap.val();
         void fb.remove(snap.ref).catch(() => undefined);
+        if (typeof v?.t === 'number' && Date.now() - v.t > 5 * 60000) return;
         if (v && typeof v.de === 'string' && typeof v.datos === 'string') cb({ de: v.de, tipo: v.tipo, datos: v.datos });
       });
     },
