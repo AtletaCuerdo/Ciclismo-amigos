@@ -645,16 +645,10 @@ credenciales que dé el Worker; pendiente de que Jesús lo quiera).
   Soluciones propuestas: sensor de cadencia (20-30 €, lo recomendado) o calcular la cadencia con la velocidad del rodillo
   (con el Cog la relación es fija; calibrar una vez pedaleando a cadencia conocida). Jesús decide. Luis Sendra (KICKR CORE
   + Zwift Cog: el rodillo da cadencia) y Daniel de la Cruz (D100 + Assioma para la cadencia) no tienen problema.
-- **Strava: ampliar plazas — SOLICITUD ENVIADA el 25-11-2026** (10/10 conectados, nivel estándar; pedidas 100 plazas;
-  Support URL `https://tricoach.es`, nombre de la app «TriCoach»; descripción: solo RideCrew + Entrenos). Esperar respuesta
-  por correo de Strava. Ese mismo día el generador de tricoach.es (repo `Tri-Coach`) dejó de usar Strava (mandaba 60 días de
-  actividades a Claude: zona gris con las normas de Strava); ahora pide el historial en un formulario. No cambiar el dominio
-  de callback `tricoach.es` de la app de Strava (lo usan RideCrew y Entrenos). Antes: la app 257751 (RideCrew + TriCoach Entrenos + generador) está en 10 atletas y casi
-  llena. Solicitud por el formulario del Developer Program de Strava (no por correo); preparada la justificación (RideCrew
-  solo `activity:write`, botones y logos oficiales, `public/privacidad.html` es/en). Ojo: Entrenos enseña datos de Strava
-  del deportista al entrenador; el acuerdo de la API lo deja en zona gris (más de 9.999 plazas no; por debajo, dudoso):
-  decirlo con claridad en la solicitud. Plan B: una app de Strava aparte para RideCrew (otra cuenta de Strava, 10 plazas
-  sin revisión).
+- **Strava: plazas AMPLIADAS el 08-12-2026** (solicitud del 25-11 aprobada): 999 deportistas, 600 peticiones/15 min y
+  6.000/día (lectura 300/15 min, 3.000/día). `PLAZAS_STRAVA` = 999 en el panel 🛡️. Cada subida gasta pocas peticiones
+  (subir, consultar el procesado y ponerla como «Virtual Ride»): sobra para cientos de sesiones al día. No cambiar el dominio
+  de callback `tricoach.es` (lo usan RideCrew y Entrenos).
 - Ideas del usuario del 21-11 (el micro ya está hecho, 22-11). 2) **Música según vatios/pulso**: Amazon Music no tiene API para
   webs; Spotify sin «audio features» para apps nuevas y desde 2026 el modo desarrollo exige Premium y máx. 5 usuarios;
   viable: canciones propias subidas una vez a la web (IndexedDB, el BPM lo calcula RideCrew) o dos listas de YouTube

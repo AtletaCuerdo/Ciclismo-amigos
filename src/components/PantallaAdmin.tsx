@@ -16,7 +16,8 @@ import {
 import { Moneda } from './Moneda';
 
 /** Atletas que admite ahora la aplicación de Strava (subirlo si Strava da más). */
-const PLAZAS_STRAVA = 10;
+// Plazas de la app de Strava (ampliadas de 10 a 999 el 08-12-2026)
+const PLAZAS_STRAVA = 999;
 
 const fecha = (ms: number) => (ms ? new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
 const km = (m: number) => `${(m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 0 })} km`;
