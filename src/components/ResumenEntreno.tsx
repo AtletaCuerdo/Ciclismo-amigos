@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { compartirTcx, descargarTcx, puedeCompartir } from '../entrenamiento/tcx';
+import { descargarTcx, puedeCompartir } from '../entrenamiento/tcx';
+import { compartirFit, descargarFit } from '../entrenamiento/fit';
 import { tituloRueda, type Entreno } from '../entrenamiento/tipos';
 import { Metrica, formatearTiempo } from './Metrica';
 import { BotonStrava, textosStrava } from './Strava';
@@ -33,12 +34,15 @@ interface Props {
   colores?: { maillot: string; piel: string; pelo: string };
 }
 
-/** Botones para llevar el entrenamiento a Strava (descargar / compartir el TCX). */
+/**
+ * Botones para descargar o compartir el archivo de la sesión: FIT (con una vuelta por bloque del
+ * entreno: TrainingPeaks, Garmin Connect, intervals.icu, Strava) o TCX.
+ */
 export function BotonesTcx({ entreno }: { entreno: Entreno }) {
   const [error, setError] = useState<string | null>(null);
   const compartir = async () => {
     try {
-      await compartirTcx(entreno);
+      await compartirFit(entreno);
     } catch (e) {
       // Cerrar la hoja de compartir sin elegir nada también llega aquí
       if (!(e instanceof Error && e.name === 'AbortError')) setError('No se pudo compartir el archivo.');
@@ -47,8 +51,15 @@ export function BotonesTcx({ entreno }: { entreno: Entreno }) {
   return (
     <>
       <div className="botones-tcx">
-        <button className="boton-principal" onClick={() => void descargarTcx(entreno)}>
-          Descargar para Strava (.tcx)
+        <button
+          className="boton-principal"
+          onClick={() => void descargarFit(entreno)}
+          title="Con los bloques del entreno: para TrainingPeaks, Garmin Connect, intervals.icu o Strava"
+        >
+          Descargar .fit
+        </button>
+        <button className="boton-secundario" onClick={() => void descargarTcx(entreno)}>
+          Descargar .tcx
         </button>
         {puedeCompartir() && (
           <button className="boton-secundario" onClick={() => void compartir()}>

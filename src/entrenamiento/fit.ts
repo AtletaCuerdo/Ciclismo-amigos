@@ -8,7 +8,7 @@
  * - Lleva una vuelta (lap) por cada intervalo del entrenamiento: con ellas Strava dibuja el
  *   «Análisis del entrenamiento».
  */
-import type { Geo } from './tcx';
+import { prepararGeo, type Geo } from './tcx';
 import type { Entreno, Muestra } from './tipos';
 
 /** Segundos del FIT: desde el 31-12-1989 (UTC). */
@@ -143,6 +143,53 @@ function resumir(m: Muestra[], altitudes: (number | undefined)[]) {
   };
 }
 
+/** Tipo de vuelta (intensity de FIT): trabajo, descanso, calentamiento o vuelta a la calma. */
+export type TipoVuelta = 'trabajo' | 'descanso' | 'calentamiento' | 'calma';
+
+/**
+ * Vueltas de la sesión: [primera muestra, muestra siguiente a la última, tipo]. Una por intervalo
+ * del entrenamiento (`resumen.vueltas`) o una sola si se rodó libre. Las de vatios bajos (< 60 %
+ * del FTP, o < 60 % de la vuelta más fuerte si no se sabe el FTP) son descanso; si caen al
+ * principio o al final, calentamiento o vuelta a la calma. TrainingPeaks, Garmin Connect o
+ * intervals.icu las enseñan como los bloques del entreno.
+ */
+export function vueltasSesion(e: Entreno): [number, number, TipoVuelta][] {
+  const m = e.muestras;
+  if (!m.length) return [];
+  const cortes = [...new Set([0, ...(e.resumen.vueltas ?? []).filter((k) => k > 0 && k < m.length), m.length])].sort(
+    (a, b) => a - b,
+  );
+  const tramos: [number, number][] = [];
+  for (let k = 0; k < cortes.length - 1; k++) if (cortes[k + 1] > cortes[k]) tramos.push([cortes[k], cortes[k + 1]]);
+  const medias = tramos.map(([a, b]) => {
+    let suma = 0;
+    let n = 0;
+    for (let i = a; i < b; i++) {
+      const p = m[i].p;
+      if (p !== undefined) {
+        suma += p;
+        n++;
+      }
+    }
+    return n ? suma / n : undefined;
+  });
+  if (tramos.length < 2) return tramos.map(([a, b]) => [a, b, 'trabajo']);
+  const conocidas = medias.filter((x): x is number => x !== undefined);
+  const referencia = e.resumen.ftp ?? (conocidas.length ? Math.max(...conocidas) : 0);
+  const flojo = medias.map((x) => x !== undefined && referencia > 0 && x < referencia * 0.6);
+  // Calentamiento: las vueltas flojas seguidas del principio; vuelta a la calma: las del final
+  let ini = 0;
+  while (ini < tramos.length && flojo[ini]) ini++;
+  let fin = tramos.length - 1;
+  while (fin >= ini && flojo[fin]) fin--;
+  return tramos.map(([a, b], k): [number, number, TipoVuelta] => [
+    a,
+    b,
+    !flojo[k] ? 'trabajo' : k < ini ? 'calentamiento' : k > fin ? 'calma' : 'descanso',
+  ]);
+}
+const INTENSIDAD_FIT: Record<TipoVuelta, number> = { trabajo: 0, descanso: 1, calentamiento: 2, calma: 3 };
+
 /**
  * Genera el FIT de la sesión. `geo` (opcional) da la posición en el mapa virtual y la altitud
  * del circuito. Las vueltas empiezan en las muestras de `resumen.vueltas` (una por intervalo).
@@ -195,9 +242,8 @@ export function generarFit(e: Entreno, geo: Geo | null = null): Uint8Array {
   });
   w.mensaje(1, M.evento, evento, [fin, 0, 4]); // cronómetro parado (stop_all)
 
-  // Vueltas: una por intervalo del entrenamiento (o una sola si se rodó libre)
-  const cortes = [0, ...(r.vueltas ?? []).filter((k) => k > 0 && k < m.length), m.length];
-  const unicos = [...new Set(cortes)].sort((a, b) => a - b);
+  // Vueltas: una por intervalo del entrenamiento (o una sola si se rodó libre), con su tipo
+  const tramos = vueltasSesion(e);
   const vuelta: Campo[] = [
     [254, 'uint16'],
     [253, 'uint32'],
@@ -213,15 +259,14 @@ export function generarFit(e: Entreno, geo: Geo | null = null): Uint8Array {
     [19, 'uint16'],
     [20, 'uint16'],
     [21, 'uint16'],
+    [23, 'enum'],
     [24, 'enum'],
     [25, 'enum'],
     [39, 'enum'],
   ];
   let nVueltas = 0;
-  for (let k = 0; k < unicos.length - 1; k++) {
-    const a = unicos[k];
-    const b = unicos[k + 1];
-    if (b <= a || !m.length) continue;
+  for (let k = 0; k < tramos.length; k++) {
+    const [a, b, tipo] = tramos[k];
     const trozo = m.slice(a, b);
     const s = resumir(trozo, altitudes.slice(a, b));
     const t0 = fitTiempo(trozo[0].t);
@@ -242,7 +287,8 @@ export function generarFit(e: Entreno, geo: Geo | null = null): Uint8Array {
       s.potencia,
       s.potenciaMax,
       s.subida,
-      k === unicos.length - 2 ? 7 : 0, // session_end en la última, manual en las demás
+      INTENSIDAD_FIT[tipo],
+      k === tramos.length - 1 ? 7 : 0, // session_end en la última, manual en las demás
       CICLISMO,
       VIRTUAL,
     ]);
@@ -322,4 +368,34 @@ export function fitBase64(bytes: Uint8Array) {
   let texto = '';
   for (let i = 0; i < bytes.length; i += 0x8000) texto += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(texto);
+}
+
+/** Nombre de archivo tipo "rodillo-2026-09-25-1830.fit" (hora local). */
+export function nombreFit(inicio: number) {
+  const d = new Date(inicio);
+  const dd = (n: number) => n.toString().padStart(2, '0');
+  return `rodillo-${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}-${dd(d.getHours())}${dd(d.getMinutes())}.fit`;
+}
+
+/**
+ * Descarga el FIT (el formato que leen mejor TrainingPeaks, Garmin Connect o intervals.icu: con
+ * una vuelta por bloque del entreno).
+ */
+export async function descargarFit(e: Entreno) {
+  const bytes = generarFit(e, await prepararGeo(e).catch(() => null));
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.ant.fit' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombreFit(e.inicio);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Abre la hoja de compartir con el FIT (iPad/iPhone: guardarlo en Archivos o mandarlo). */
+export async function compartirFit(e: Entreno) {
+  const bytes = generarFit(e, await prepararGeo(e).catch(() => null));
+  const archivo = new File([bytes], nombreFit(e.inicio), { type: 'application/octet-stream' });
+  await navigator.share({ files: [archivo], title: 'Entrenamiento en rodillo' });
 }

@@ -3,7 +3,8 @@
  * TrainingPeaks, etc. aceptan al subir una actividad a mano.
  * El orden de las etiquetas sigue el esquema oficial, que es estricto.
  */
-import type { Entreno } from './tipos';
+import type { Entreno, Muestra } from './tipos';
+import { vueltasSesion } from './fit';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const entero = (n: number) => Math.round(n).toString();
@@ -65,37 +66,68 @@ export function generarTcx(e: Entreno, geo: Geo | null = null): string {
   const r = e.resumen;
   const conAltitud = e.muestras.some((m) => m.alt !== 0);
 
-  const puntos = e.muestras
-    .map((m) => {
-      let s = `<Trackpoint><Time>${iso(m.t)}</Time>`;
-      const g = geo && m.s !== undefined ? geo(m.s, m.t) : null;
-      if (g) {
-        s += `<Position><LatitudeDegrees>${g.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${g.lon.toFixed(7)}</LongitudeDegrees></Position>`;
-        s += `<AltitudeMeters>${g.alt.toFixed(1)}</AltitudeMeters>`;
-      } else if (conAltitud) s += `<AltitudeMeters>${m.alt.toFixed(1)}</AltitudeMeters>`;
-      s += `<DistanceMeters>${m.d.toFixed(1)}</DistanceMeters>`;
-      if (m.hr) s += `<HeartRateBpm><Value>${entero(m.hr)}</Value></HeartRateBpm>`;
-      if (m.c !== undefined) s += `<Cadence>${Math.min(254, Math.round(m.c))}</Cadence>`;
-      if (m.v !== undefined || m.p !== undefined) {
-        s += '<Extensions><ns3:TPX>';
-        if (m.v !== undefined) s += `<ns3:Speed>${(m.v / 3.6).toFixed(3)}</ns3:Speed>`;
-        if (m.p !== undefined) s += `<ns3:Watts>${entero(Math.max(0, m.p))}</ns3:Watts>`;
-        s += '</ns3:TPX></Extensions>';
-      }
-      return s + '</Trackpoint>';
-    })
-    .join('\n');
+  const punto = (m: Muestra) => {
+    let s = `<Trackpoint><Time>${iso(m.t)}</Time>`;
+    const g = geo && m.s !== undefined ? geo(m.s, m.t) : null;
+    if (g) {
+      s += `<Position><LatitudeDegrees>${g.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${g.lon.toFixed(7)}</LongitudeDegrees></Position>`;
+      s += `<AltitudeMeters>${g.alt.toFixed(1)}</AltitudeMeters>`;
+    } else if (conAltitud) s += `<AltitudeMeters>${m.alt.toFixed(1)}</AltitudeMeters>`;
+    s += `<DistanceMeters>${m.d.toFixed(1)}</DistanceMeters>`;
+    if (m.hr) s += `<HeartRateBpm><Value>${entero(m.hr)}</Value></HeartRateBpm>`;
+    if (m.c !== undefined) s += `<Cadence>${Math.min(254, Math.round(m.c))}</Cadence>`;
+    if (m.v !== undefined || m.p !== undefined) {
+      s += '<Extensions><ns3:TPX>';
+      if (m.v !== undefined) s += `<ns3:Speed>${(m.v / 3.6).toFixed(3)}</ns3:Speed>`;
+      if (m.p !== undefined) s += `<ns3:Watts>${entero(Math.max(0, m.p))}</ns3:Watts>`;
+      s += '</ns3:TPX></Extensions>';
+    }
+    return s + '</Trackpoint>';
+  };
 
-  let vuelta = `<TotalTimeSeconds>${r.duracionS}</TotalTimeSeconds>`;
-  vuelta += `<DistanceMeters>${r.distanciaM.toFixed(1)}</DistanceMeters>`;
-  if (r.velocidadMax !== undefined) vuelta += `<MaximumSpeed>${(r.velocidadMax / 3.6).toFixed(3)}</MaximumSpeed>`;
-  // En ciclismo, kJ de trabajo ≈ kcal gastadas (la eficiencia del cuerpo compensa la conversión)
-  vuelta += `<Calories>${entero(r.kcal ?? r.kilojulios)}</Calories>`;
-  if (r.pulsoMedio) vuelta += `<AverageHeartRateBpm><Value>${entero(r.pulsoMedio)}</Value></AverageHeartRateBpm>`;
-  if (r.pulsoMax) vuelta += `<MaximumHeartRateBpm><Value>${entero(r.pulsoMax)}</Value></MaximumHeartRateBpm>`;
-  vuelta += '<Intensity>Active</Intensity>';
-  if (r.cadenciaMedia) vuelta += `<Cadence>${Math.min(254, Math.round(r.cadenciaMedia))}</Cadence>`;
-  vuelta += '<TriggerMethod>Manual</TriggerMethod>';
+  // Una vuelta (Lap) por bloque del entreno, como en el FIT: TrainingPeaks las enseña como intervalos
+  const m = e.muestras;
+  const tramos = vueltasSesion(e);
+  const sinMuestras: [number, number, 'trabajo'][] = [[0, 0, 'trabajo']];
+  const vueltas = (tramos.length ? tramos : sinMuestras).map(([a, b, tipo], k, lista) => {
+    const trozo = m.slice(a, b);
+    const una = lista.length === 1;
+    const media = (f: (x: Muestra) => number | undefined, sinCeros = false) => {
+      const v = trozo.map(f).filter((x): x is number => x !== undefined && (!sinCeros || x > 0));
+      return v.length ? v.reduce((x, y) => x + y, 0) / v.length : undefined;
+    };
+    const maximo = (f: (x: Muestra) => number | undefined) => {
+      const v = trozo.map(f).filter((x): x is number => x !== undefined);
+      return v.length ? Math.max(...v) : undefined;
+    };
+    const segundos = una ? r.duracionS : b - a;
+    const metros = una ? r.distanciaM : trozo.length ? trozo[trozo.length - 1].d - (a > 0 ? m[a - 1].d : 0) : 0;
+    const vMax = una ? r.velocidadMax : maximo((x) => x.v);
+    const pulso = una ? r.pulsoMedio : media((x) => x.hr, true);
+    const pulsoMax = una ? r.pulsoMax : maximo((x) => x.hr);
+    const cadencia = una ? r.cadenciaMedia : media((x) => x.c, true);
+    const vatios = una ? r.potenciaMedia : media((x) => x.p);
+    const kJ = trozo.reduce((s, x) => s + (x.p ?? 0), 0) / 1000;
+    // En ciclismo, kJ de trabajo ≈ kcal gastadas (la eficiencia del cuerpo compensa la conversión)
+    const total = r.kcal ?? r.kilojulios;
+    const calorias = una ? total : r.kilojulios > 0 ? (total * kJ) / r.kilojulios : kJ;
+    let v = `<TotalTimeSeconds>${segundos}</TotalTimeSeconds>`;
+    v += `<DistanceMeters>${metros.toFixed(1)}</DistanceMeters>`;
+    if (vMax !== undefined) v += `<MaximumSpeed>${(vMax / 3.6).toFixed(3)}</MaximumSpeed>`;
+    v += `<Calories>${entero(calorias)}</Calories>`;
+    if (pulso) v += `<AverageHeartRateBpm><Value>${entero(pulso)}</Value></AverageHeartRateBpm>`;
+    if (pulsoMax) v += `<MaximumHeartRateBpm><Value>${entero(pulsoMax)}</Value></MaximumHeartRateBpm>`;
+    v += `<Intensity>${tipo === 'trabajo' ? 'Active' : 'Resting'}</Intensity>`;
+    if (cadencia) v += `<Cadence>${Math.min(254, Math.round(cadencia))}</Cadence>`;
+    v += '<TriggerMethod>Manual</TriggerMethod>';
+    const empieza = una || k === 0 ? e.inicio : trozo[0].t;
+    return `<Lap StartTime="${iso(empieza)}">${v}
+<Track>
+${trozo.map(punto).join('\n')}
+</Track>
+${vatios !== undefined ? `<Extensions><ns3:LX><ns3:AvgWatts>${entero(vatios)}</ns3:AvgWatts></ns3:LX></Extensions>` : ''}
+</Lap>`;
+  });
 
   const notas = `Entrenamiento en rodillo${r.potenciaEstimada ? ' (potencia estimada)' : ''} · RideCrew`;
 
@@ -104,12 +136,7 @@ export function generarTcx(e: Entreno, geo: Geo | null = null): string {
 <Activities>
 <Activity Sport="Biking">
 <Id>${iso(e.inicio)}</Id>
-<Lap StartTime="${iso(e.inicio)}">${vuelta}
-<Track>
-${puntos}
-</Track>
-${r.potenciaMedia !== undefined ? `<Extensions><ns3:LX><ns3:AvgWatts>${entero(r.potenciaMedia)}</ns3:AvgWatts></ns3:LX></Extensions>` : ''}
-</Lap>
+${vueltas.join('\n')}
 <Notes>${notas}</Notes>
 <Creator xsi:type="Device_t"><Name>RideCrew with barometer</Name><UnitId>0</UnitId><ProductID>0</ProductID><Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor></Version></Creator>
 </Activity>

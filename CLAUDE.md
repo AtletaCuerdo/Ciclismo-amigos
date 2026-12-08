@@ -619,6 +619,14 @@ todos; quien se va a otro circuito se cuelga a los ~30 s. Sin TURN: si dos apara
 directamente (datos móviles, algunas fibras), ese par no se oirá nunca; haría falta TURN (Cloudflare Realtime TURN con
 credenciales que dé el Worker; pendiente de que Jesús lo quiera).
 
+08-12: Daniel de la Cruz (entrenador, TrainingPeaks) subía a mano el archivo de RideCrew y solo veía un bloque: la web solo
+descargaba el .tcx, con una única vuelta (el FIT con una vuelta por intervalo solo iba a Strava). Ahora «Descargar .fit»
+(principal) y «.tcx» en el resumen y en el historial (`descargarFit`/`compartirFit` en fit.ts; compartir manda el FIT).
+`vueltasSesion(e)` (fit.ts) da las vueltas de `resumen.vueltas` con su tipo: < 60 % del FTP (`resumen.ftp`, o de la vuelta
+más fuerte) = descanso, las flojas del principio = calentamiento y las del final = vuelta a la calma (`intensity` del lap en el
+FIT; Active/Resting en el TCX, que ahora también lleva un Lap por bloque). Probado con el lector oficial de Garmin
+(@garmin/fitsdk): archivo íntegro, 10 vueltas con su tipo. Las sesiones antiguas también salen con bloques (tienen `vueltas`).
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

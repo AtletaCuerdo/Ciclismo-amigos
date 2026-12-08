@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { borrarEntreno, cargarEntreno, listarEntrenos } from '../entrenamiento/almacen';
 import { descargarTcx } from '../entrenamiento/tcx';
+import { descargarFit } from '../entrenamiento/fit';
 import { BotonStrava, textosStrava } from './Strava';
 import type { EntrenoGuardado } from '../entrenamiento/tipos';
 import { formatearTiempo } from './Metrica';
@@ -37,9 +38,10 @@ export function Historial({ version, onBorrado }: Props & { onBorrado?: () => vo
     void recargar();
   }, [version]);
 
-  const descargar = async (g: EntrenoGuardado) => {
+  const descargar = async (g: EntrenoGuardado, formato: 'fit' | 'tcx') => {
     try {
-      await descargarTcx(await cargarEntreno(g));
+      const e = await cargarEntreno(g);
+      await (formato === 'fit' ? descargarFit(e) : descargarTcx(e));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -121,7 +123,14 @@ export function Historial({ version, onBorrado }: Props & { onBorrado?: () => vo
                 )}
               </div>
               <div className="historial-acciones">
-                <button className="boton-secundario" onClick={() => void descargar(g)}>
+                <button
+                  className="boton-secundario"
+                  onClick={() => void descargar(g, 'fit')}
+                  title="Con los bloques del entreno (TrainingPeaks, Garmin Connect…)"
+                >
+                  .fit
+                </button>
+                <button className="boton-secundario" onClick={() => void descargar(g, 'tcx')}>
                   .tcx
                 </button>
                 <BotonStrava
