@@ -647,6 +647,25 @@ FIT; Active/Resting en el TCX, que ahora también lleva un Lap por bloque). Prob
   69 K autorizaciones, **762 rechazos** (1,1 %, el 02-12 era 1,4 %) y 0 errores. Los rechazos no cuestan ni rompen nada; ya no
   es `esAdmin`: quedan sin identificar (Uso no dice qué ruta; candidatos: limpiezas a la vez del chat/salidas programadas,
   borrado de señales de voz, reintentos de `escribirAvatar`/`mandarEntreno`).
+- **Cómo repetir el análisis de Firebase** (Jesús quiere volver a hacerlo cuando crezca: Strava ya admite 999 deportistas).
+  Captura de consola de Firebase → Realtime Database → Uso (`database/usage/current-billing`), periodo = ciclo de
+  facturación (empieza el día 1 de cada mes): Conexiones (pico), Almacenamiento, Descargas (total del ciclo), Carga (máximo) y
+  Métricas de las reglas (Autorizaciones, Rechazos, Errores). Límites del plan Spark: 100 conexiones a la vez, 1 GB guardado,
+  10 GB/mes de descarga; si se pasa, la base de datos se corta hasta el mes siguiente (no cobra). Referencias:
+  antes de los arreglos del 26-11, 203 MB/semana; 02-12, 3,1 MB en 1-2 días y 100 rechazos de 6,9 K; 09-12, 45,73 MB en
+  ~8,5 días (~5,4 MB/día), 3 conexiones, 10,25 MB, carga 2 %, 762 rechazos de 69 K (1,1 %), 0 errores. Regla práctica:
+  descarga por ciclista activo y día ≈ (MB del periodo / días) / ciclistas que rodaron; vigilar sobre todo las **conexiones**
+  (cada aparato con la web abierta es una; con la web oculta 2 min se desconecta, `goOffline`) y la descarga al mes (alarma
+  a partir de ~5 GB). Si hiciera falta más: plan Blaze (pago por uso, 1 $/GB de descarga) o repartir en varias bases de datos.
+  Rechazos: Uso no dice qué ruta; para buscarlos, revisar las escrituras que pueden chocar (limpiezas del chat y de salidas
+  programadas, señales de voz, `escribirAvatar`, `mandarEntreno`) o usar `firebase database:profile`.
+- **TrainingPeaks: APARCADO el 09-12** (Jesús). Idea: botón «Conectar con TrainingPeaks» como el de Strava (OAuth, secreto en
+  el Worker) para subir el .fit con bloques al calendario del deportista con un clic (su entrenador lo ve). Técnicamente igual
+  que Strava (API de socios: subida asíncrona de archivos .FIT/.TCX/.PWX, permiso `file:write`; documentación en
+  github.com/TrainingPeaks/PartnersAPI). Problema: solo dan acceso a aplicaciones comerciales aprobadas (formulario, respuesta
+  en 7-10 días; no para uso personal; han retirado accesos a otras apps). Plan cuando se retome: pedirlo en nombre de TriCoach
+  (le preparo el texto, lo envía él), y si aprueban, programarlo y probarlo con su cuenta o la de Daniel de la Cruz. Mientras,
+  «Descargar .fit» (08-12) y subida a mano. Sin confirmar si el deportista necesita cuenta Premium para recibirlo por la API.
 - **Elite Turbo Muin** (25-11, amigo nuevo): rodillo de fluido sin palanca ni control (el apaño de la palanca 1-8 es del
   Novo Force de Aitor, magnético: no sirve aquí). Hace falta un sensor: Misuro B+ (vatios con la curva de Elite; en
   ordenador/Android sale en «Potenciómetro»; en iPhone/iPad, con «Ver todos», sin probar) o, mejor y más barato, un sensor
