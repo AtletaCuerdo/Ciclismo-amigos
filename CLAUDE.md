@@ -642,6 +642,11 @@ FIT; Active/Resting en el TCX, que ahora también lleva un Lap por bloque). Prob
   de descarga** en ~1-2 días (antes de los arreglos del 26-11: 203 MB en 7 días, ~29 MB/día) → ~90 % menos. 8,5 MB
   guardados (antes 6,44), 1/100 conexiones, carga 2 %, 6,9 K autorizaciones de reglas y **100 rechazos** (sin mirar aún qué
   lectura o escritura rechazan las reglas). Confirmar con una semana entera de datos (~09-12).
+  **09-12 (ciclo del 01-12 al 09-12, ~8,5 días):** 45,73 MB de descarga (~5,4 MB/día, ~38 MB/semana: −80 % frente a
+  los 203 MB/semana; al mes ~160 MB de los 10 GB gratis, 1,6 %), 3/100 conexiones como máximo, 10,25 MB guardados, carga 2 %,
+  69 K autorizaciones, **762 rechazos** (1,1 %, el 02-12 era 1,4 %) y 0 errores. Los rechazos no cuestan ni rompen nada; ya no
+  es `esAdmin`: quedan sin identificar (Uso no dice qué ruta; candidatos: limpiezas a la vez del chat/salidas programadas,
+  borrado de señales de voz, reintentos de `escribirAvatar`/`mandarEntreno`).
 - **Elite Turbo Muin** (25-11, amigo nuevo): rodillo de fluido sin palanca ni control (el apaño de la palanca 1-8 es del
   Novo Force de Aitor, magnético: no sirve aquí). Hace falta un sensor: Misuro B+ (vatios con la curva de Elite; en
   ordenador/Android sale en «Potenciómetro»; en iPhone/iPad, con «Ver todos», sin probar) o, mejor y más barato, un sensor
