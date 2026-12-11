@@ -19,6 +19,7 @@ export interface EquipacionTienda {
 export const EQUIPACIONES_TIENDA: EquipacionTienda[] = [
   { id: 'ridecrew', nombre: 'RideCrew', precio: 100, maillot: '#f3ede2', franja: '#e9b8b5', culotte: '#27324a' },
   { id: 'tetuan', nombre: 'Triatlón Tetuán · Beluga', precio: 150, maillot: '#f4f4f2', franja: '#e0262b', culotte: '#141414' },
+  { id: 'weekendWarriors', nombre: 'Weekend Warriors', precio: 150, maillot: '#22a352', franja: '#111312', culotte: '#111312' },
   { id: 'tetuanClub', nombre: 'Triatlón Tetuán (sin patrocinador)', precio: 150, maillot: '#f4f4f2', franja: '#e0262b', culotte: '#141414' },
   { id: 'azulnoche', nombre: 'Azul noche', precio: 200, maillot: '#101a33', franja: '#d62828', culotte: '#0d1730' },
   { id: 'rojo', nombre: 'Rojo intenso', precio: 200, maillot: '#c8102e', franja: '#14213d', culotte: '#14213d' },

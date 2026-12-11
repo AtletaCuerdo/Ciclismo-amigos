@@ -28,6 +28,8 @@ export interface Equipacion {
   /** Color principal (por si no se puede dibujar). */
   maillot: string;
   dibujar: (p: Pintor, nombre: string) => void;
+  /** Lleva letras en el costado de las perneras (x = 768 del culotte): el sombreador las endereza en una pierna. */
+  letrasPierna?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -319,6 +321,249 @@ function dibujarTetuan(p: Pintor, nombre: string, conBeluga: boolean) {
   p.bandaPierna('#e0262b', 42);
 }
 
+
+// ---------------------------------------------------------------------------
+// Weekend Warriors (equipo de ciclismo de Córdoba del usuario; diseño de su equipación GSport)
+// ---------------------------------------------------------------------------
+
+/** Azar fijo (la misma equipación siempre sale igual). */
+function azarFijo(semilla: number) {
+  let x = semilla >>> 0 || 1;
+  return () => {
+    x ^= x << 13;
+    x >>>= 0;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    x >>>= 0;
+    return x / 4294967296;
+  };
+}
+
+/** Verde «mármol» de la equipación: manchas y vetas más oscuras sobre el verde, dentro del rectángulo. */
+function marmolVerde(p: Pintor, x0: number, y0: number, x1: number, y1: number, semilla: number) {
+  const c = p.c;
+  const r = azarFijo(semilla);
+  c.save();
+  c.beginPath();
+  c.rect(x0, y0, x1 - x0, y1 - y0);
+  c.clip();
+  p.rect(x0, y0, x1 - x0, y1 - y0, '#22a352');
+  const area = ((x1 - x0) * (y1 - y0)) / 1e4;
+  // Nubes claras y oscuras (degradados redondos, se ven bien en cualquier navegador)
+  for (let i = 0; i < area * 2.2; i++) {
+    const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), rad = 20 + r() * 90;
+    const oscura = r() < 0.6;
+    const g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, oscura ? `rgba(6,62,28,${0.26 + r() * 0.3})` : `rgba(90,215,130,${0.12 + r() * 0.15})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // Vetas: líneas quebradas finas y oscuras, como en el diseño
+  c.lineCap = 'round';
+  for (let i = 0; i < area * 0.55; i++) {
+    let x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0);
+    let ang = r() * Math.PI * 2;
+    c.strokeStyle = `rgba(6,60,26,${0.25 + r() * 0.35})`;
+    c.lineWidth = 0.8 + r() * 2.2;
+    c.beginPath();
+    c.moveTo(x, y);
+    for (let k = 0, n = 3 + Math.floor(r() * 6); k < n; k++) {
+      ang += (r() - 0.5) * 1.3;
+      const l = 12 + r() * 40;
+      x += Math.cos(ang) * l;
+      y += Math.sin(ang) * l;
+      c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
+/** Rayado geométrico claro (triángulos de líneas paralelas) de los hombros y los costados. */
+function rayasGeometricas(p: Pintor, x0: number, y0: number, x1: number, y1: number, semilla: number) {
+  const c = p.c;
+  const r = azarFijo(semilla);
+  c.save();
+  c.beginPath();
+  c.rect(x0, y0, x1 - x0, y1 - y0);
+  c.clip();
+  c.strokeStyle = 'rgba(150,240,175,0.42)';
+  c.lineWidth = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const cx = x0 + r() * (x1 - x0), cy = y0 + r() * (y1 - y0), t = 40 + r() * 60, a = r() * Math.PI;
+    // Triángulo relleno de rayas paralelas
+    const v = [0, 1, 2].map((k) => [cx + Math.cos(a + (k * Math.PI * 2) / 3) * t, cy + Math.sin(a + (k * Math.PI * 2) / 3) * t]);
+    c.save();
+    c.beginPath();
+    c.moveTo(v[0][0], v[0][1]);
+    c.lineTo(v[1][0], v[1][1]);
+    c.lineTo(v[2][0], v[2][1]);
+    c.closePath();
+    c.clip();
+    const d = [Math.cos(a + 0.5), Math.sin(a + 0.5)];
+    for (let s = -t; s <= t; s += 7) {
+      c.beginPath();
+      c.moveTo(cx + d[1] * s - d[0] * t, cy - d[0] * s - d[1] * t);
+      c.lineTo(cx + d[1] * s + d[0] * t, cy - d[0] * s + d[1] * t);
+      c.stroke();
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
+/** Escudo del equipo: casco de guerrero visto de frente con dos sables cruzados detrás. */
+function escudoWarriors(c: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
+  c.save();
+  c.translate(cx, cy);
+  c.scale(t / 100, t / 100);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  // Sables cruzados (curvos, con empuñadura)
+  for (const s of [-1, 1]) {
+    c.save();
+    c.scale(s, 1);
+    c.beginPath();
+    c.moveTo(-46, -34);
+    c.quadraticCurveTo(-10, -6, 38, 30);
+    c.lineTo(32, 36);
+    c.quadraticCurveTo(-16, 2, -50, -28);
+    c.closePath();
+    c.fillStyle = '#d9dcdc';
+    c.strokeStyle = '#111';
+    c.lineWidth = 3;
+    c.fill();
+    c.stroke();
+    // Guarda y puño
+    c.fillStyle = '#2a2a2a';
+    c.beginPath();
+    c.ellipse(36, 34, 9, 4, 0.75, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#111';
+    c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(38, 36);
+    c.quadraticCurveTo(46, 48, 40, 52);
+    c.stroke();
+    c.restore();
+  }
+  // Casco
+  c.beginPath();
+  c.moveTo(0, -46);
+  c.bezierCurveTo(26, -46, 32, -22, 30, 0);
+  c.lineTo(28, 26);
+  c.lineTo(10, 34);
+  c.lineTo(8, 10);
+  c.lineTo(-8, 10);
+  c.lineTo(-10, 34);
+  c.lineTo(-28, 26);
+  c.lineTo(-30, 0);
+  c.bezierCurveTo(-32, -22, -26, -46, 0, -46);
+  c.closePath();
+  const g = c.createLinearGradient(-30, -46, 30, 30);
+  g.addColorStop(0, '#7b8484');
+  g.addColorStop(1, '#3c4343');
+  c.fillStyle = g;
+  c.fill();
+  c.strokeStyle = '#111';
+  c.lineWidth = 4;
+  c.stroke();
+  // Abertura en T (ojos y nariz)
+  c.fillStyle = '#0b0b0b';
+  c.beginPath();
+  c.moveTo(-22, -10);
+  c.lineTo(22, -10);
+  c.lineTo(20, -2);
+  c.lineTo(5, -2);
+  c.lineTo(5, 22);
+  c.lineTo(-5, 22);
+  c.lineTo(-5, -2);
+  c.lineTo(-20, -2);
+  c.closePath();
+  c.fill();
+  // Cresta
+  c.strokeStyle = '#111';
+  c.lineWidth = 7;
+  c.beginPath();
+  c.moveTo(0, -44);
+  c.lineTo(0, -58);
+  c.stroke();
+  c.restore();
+}
+
+/** «WEEKEND / WARRIORS» con letras de estilo clásico (la W inicial más grande). */
+function rotuloWarriors(p: Pintor, cx: number, y: number, tam: number, color: string, unaLinea = false) {
+  const fuente = (k: number) => `600 ${Math.round(tam * k)}px "Cinzel", "Trajan Pro", Georgia, "Times New Roman", serif`;
+  const linea = (txt: string, yy: number) => {
+    const c = p.c;
+    c.font = fuente(1);
+    const resto = txt.slice(1);
+    if ('letterSpacing' in c) (c as unknown as { letterSpacing: string }).letterSpacing = `${tam * 0.04}px`;
+    const wR = c.measureText(resto).width;
+    c.font = fuente(1.35);
+    const wW = c.measureText('W').width;
+    const x0 = cx - (wR + wW * 0.85) / 2;
+    c.fillStyle = color;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText('W', x0, yy + tam * 0.12);
+    c.font = fuente(1);
+    c.fillText(resto, x0 + wW * 0.85, yy);
+    if ('letterSpacing' in c) (c as unknown as { letterSpacing: string }).letterSpacing = '0px';
+  };
+  if (unaLinea) linea('WEEKEND WARRIORS', y);
+  else {
+    linea('WEEKEND', y);
+    linea('WARRIORS', y + tam * 1.05);
+  }
+}
+
+function dibujarWeekendWarriors(p: Pintor, nombre: string) {
+  const BLANCO = '#f2f7f2';
+  const NEGRO = '#111312';
+  // Tronco y mangas en verde mármol, con rayas claras en hombros y costados
+  marmolVerde(p, 0, 0, 1024, 640, 18026);
+  rayasGeometricas(p, 150, 0, 360, 330, 7);
+  rayasGeometricas(p, 664, 0, 874, 330, 11);
+  rayasGeometricas(p, 0, 512, 1024, 640, 5);
+  // Cuello y cremallera negros
+  p.rect(0, 0, 1024, 7, NEGRO);
+  p.rect(510, 0, 4, 512, '#0d0d0d');
+  // Pecho (lo que se ve con el ciclista inclinado: y < 130): escudo, marca y el nombre del equipo
+  escudoWarriors(p.c, 430, 34, 46);
+  p.texto('GSPORT', 604, 30, '800 15px "Arial Black", Arial, sans-serif', BLANCO, 90, 1);
+  rotuloWarriors(p, 512, 82, 31, BLANCO);
+  // Patrocinadores (pecho bajo y costados)
+  const script = (px: number) => `italic 600 ${px}px "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive`;
+  p.texto('De Rechupete', 440, 168, script(22), BLANCO, 130);
+  p.texto('JORGE DURO', 588, 162, NARROW(800, 19), BLANCO, 120, 1);
+  p.texto('Ginecología y Obstetricia', 588, 180, NARROW(500, 10), BLANCO, 120);
+  p.texto('AMIL DENTAL', 440, 214, '600 17px "Arial Narrow", Arial, sans-serif', BLANCO, 130, 2);
+  p.texto('INSTITUTO CORDOBÉS', 588, 208, NARROW(700, 11), BLANCO, 130, 1);
+  p.texto('DE TRAUMATOLOGÍA', 588, 221, NARROW(700, 11), BLANCO, 130, 1);
+  p.texto('icofer', 588, 258, '700 30px "Trebuchet MS", "Segoe UI", Arial, sans-serif', BLANCO, 130);
+  // Espalda (de los omoplatos, y = 190, a la cintura): escudo, patrocinadores y el nombre del ciclista
+  p.espalda((dx) => {
+    escudoWarriors(p.c, dx, 234, 82);
+    p.texto('JORGE DURO', dx, 296, NARROW(800, 24), BLANCO, 200, 1);
+    p.texto('De Rechupete', dx, 330, script(30), BLANCO, 200);
+    p.texto('AMIL DENTAL', dx, 362, '600 21px "Arial Narrow", Arial, sans-serif', BLANCO, 200, 2);
+    p.texto('INSTITUTO CORDOBÉS DE TRAUMATOLOGÍA', dx, 390, NARROW(700, 14), BLANCO, 240, 1);
+    p.texto('icofer', dx, 428, '700 40px "Trebuchet MS", "Segoe UI", Arial, sans-serif', BLANCO, 200);
+    p.texto(nombre ? nombre.toUpperCase() : 'GSPORT', dx, 482, nombre ? NARROW(800, 34) : '800 16px "Arial Black", Arial, sans-serif', BLANCO, 260, 2);
+  });
+  // Culotte negro con «WEEKEND WARRIORS» en vertical por los costados y detrás
+  p.rect(0, 640, 1024, 384, NEGRO);
+  // (en el costado de fuera, x = 768: el sombreador la endereza en la pierna que la vería al revés)
+  p.c.save();
+  p.c.translate(768, 830);
+  p.c.rotate(Math.PI / 2);
+  rotuloWarriors(p, 0, 8, 26, BLANCO, true);
+  p.c.restore();
+  p.bandaPierna('#0b0b0b', 34);
+}
+
 export const EQUIPACIONES_DIBUJADAS: Equipacion[] = [
   // Club Triatlón Tetuán: con el logo de Beluga (patrocinador) o sin él
   {
@@ -338,6 +583,17 @@ export const EQUIPACIONES_DIBUJADAS: Equipacion[] = [
     culotte: '#141414',
     maillot: '#f4f4f2',
     dibujar: (p, nombre) => dibujarTetuan(p, nombre, false),
+  },
+  // Equipo de ciclismo Weekend Warriors (Córdoba)
+  {
+    id: 'weekendWarriors',
+    nombre: 'Weekend Warriors',
+    precio: 0,
+    acento: '#1f9a4c',
+    culotte: '#111312',
+    maillot: '#22a352',
+    dibujar: (p, nombre) => dibujarWeekendWarriors(p, nombre),
+    letrasPierna: true,
   },
   {
     id: 'ridecrew',

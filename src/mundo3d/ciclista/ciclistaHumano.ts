@@ -294,6 +294,8 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
     // Taller 3D: equipación dibujada (ver equipaciones.ts)
     uDiseno: { value: null as THREE.Texture | null },
     uConDiseno: { value: 0 },
+    /** 1 si la equipación lleva letras en el costado de la pernera (se leen bien en las dos piernas). */
+    uEspejoPierna: { value: 0 },
     /** 1 en el vestuario: trama de la tela (punto) en el relieve. */
     uFino: { value: 0 },
   };
@@ -331,6 +333,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         }
         uniform sampler2D uDiseno;
         uniform float uConDiseno;
+        uniform float uEspejoPierna;
         // Coordenadas que dan la vuelta (x de 0 a 1): derivadas sin salto en la costura
         void gradVuelta( vec2 uv, out vec2 dx, out vec2 dy ) {
           dx = dFdx( uv ); dy = dFdy( uv );
@@ -404,6 +407,9 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
           0.51 + 0.485 * clamp( ( vRest.y - uBajo ) / max( uCuello.x - uBajo, 0.01 ), 0.0, 1.0 ) );
         vec2 uvMa = vec2( atan( nR.z, nR.y * sign( vRest.x ) ) / 6.2831853 + 0.5, 0.492 - 0.112 * clamp( tMa / 0.5, 0.0, 1.0 ) ); // dentro de su zona (sin tocar las vecinas)
         vec2 uvPi = vec2( atan( nR.x * sign( vRest.x ), nR.z ) / 6.2831853 + 0.5, 0.367 - 0.36 * clamp( tPi / 0.7, 0.0, 1.0 ) );
+        // Las dos perneras usan el dibujo en espejo: unas letras en el costado (u = 0,75) saldrían al revés en
+        // una pierna. En esa, la franja del costado se lee girada sobre su centro (delante y detrás no cambian).
+        if ( uEspejoPierna > 0.5 && vRest.x < 0.0 && abs( uvPi.x - 0.75 ) < 0.14 ) uvPi.x = 1.5 - uvPi.x;
         vec2 dTrX, dTrY, dMaX, dMaY, dPiX, dPiY;
         gradVuelta( uvTr, dTrX, dTrY );
         gradVuelta( uvMa, dMaX, dMaY );
@@ -1007,6 +1013,7 @@ export class JineteHumano {
     this.avatarDiseno = a;
     const e = equipacionPorId(a.equipacion);
     u.uConDiseno.value = e ? 1 : 0;
+    u.uEspejoPierna.value = e?.letrasPierna ? 1 : 0;
     if (e) {
       u.uDiseno.value = texturaEquipacion(e, this.nombreDiseno);
       // Con nombre va dibujado en el maillot; sin nombre (bots), dorsal de papel con su número
