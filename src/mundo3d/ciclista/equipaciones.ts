@@ -67,7 +67,7 @@ export function logoReforzado(n: string, ancho: number, color = '#1a1a1a', groso
 export function cargarLogos() {
   if (!promesaLogos)
     promesaLogos = Promise.all(
-      ['beluga', 'tetuan'].map(
+      ['beluga', 'tetuan', 'warriorsEscudo', 'warriorsLetras'].map(
         (n) =>
           new Promise<void>((ok) => {
             const img = new Image();
@@ -531,9 +531,12 @@ function dibujarWeekendWarriors(p: Pintor, nombre: string) {
   p.rect(0, 0, 1024, 7, NEGRO);
   p.rect(510, 0, 4, 512, '#0d0d0d');
   // Pecho (lo que se ve con el ciclista inclinado: y < 130): escudo, marca y el nombre del equipo
-  escudoWarriors(p.c, 430, 34, 46);
+  // (escudo y letras del equipo, de su logo; si no cargara, se dibujan por código)
+  if (logos.warriorsEscudo) p.logo('warriorsEscudo', 432, 33, 58);
+  else escudoWarriors(p.c, 430, 34, 46);
   p.texto('GSPORT', 604, 30, '800 15px "Arial Black", Arial, sans-serif', BLANCO, 90, 1);
-  rotuloWarriors(p, 512, 82, 31, BLANCO);
+  if (logos.warriorsLetras) p.logo('warriorsLetras', 512, 95, 164);
+  else rotuloWarriors(p, 512, 82, 31, BLANCO);
   // Patrocinadores (pecho bajo y costados)
   const script = (px: number) => `italic 600 ${px}px "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive`;
   p.texto('De Rechupete', 440, 168, script(22), BLANCO, 130);
@@ -545,7 +548,8 @@ function dibujarWeekendWarriors(p: Pintor, nombre: string) {
   p.texto('icofer', 588, 258, '700 30px "Trebuchet MS", "Segoe UI", Arial, sans-serif', BLANCO, 130);
   // Espalda (de los omoplatos, y = 190, a la cintura): escudo, patrocinadores y el nombre del ciclista
   p.espalda((dx) => {
-    escudoWarriors(p.c, dx, 234, 82);
+    if (logos.warriorsEscudo) p.logo('warriorsEscudo', dx, 236, 104);
+    else escudoWarriors(p.c, dx, 234, 82);
     p.texto('JORGE DURO', dx, 296, NARROW(800, 24), BLANCO, 200, 1);
     p.texto('De Rechupete', dx, 330, script(30), BLANCO, 200);
     p.texto('AMIL DENTAL', dx, 362, '600 21px "Arial Narrow", Arial, sans-serif', BLANCO, 200, 2);
@@ -559,7 +563,8 @@ function dibujarWeekendWarriors(p: Pintor, nombre: string) {
   p.c.save();
   p.c.translate(768, 830);
   p.c.rotate(Math.PI / 2);
-  rotuloWarriors(p, 0, 8, 26, BLANCO, true);
+  if (logos.warriorsLetras) p.logo('warriorsLetras', 0, 0, 250);
+  else rotuloWarriors(p, 0, 8, 26, BLANCO, true);
   p.c.restore();
   p.bandaPierna('#0b0b0b', 34);
 }
