@@ -31,7 +31,7 @@ tiene que llamarse dentro del propio clic.
   **subir VERSION si cambia su generación**), humano con IK de piernas, brazos, agarre de dedos y
   tronco ajustado al manillar (`ciclistaHumano.ts`), casco y gafas (`equipamiento.ts`), zapatillas
   (`zapatilla.ts`), avatar, física, perfil de 17 km y terreno.
-- `src/entrenamientos/`: 151 entrenamientos: base (`catalogo.ts`) + biblioteca ampliada (`biblioteca.ts`,
+- `src/entrenamientos/`: 193 entrenamientos: base (`catalogo.ts`) + biblioteca ampliada (`biblioteca.ts`,
   propia, basada en protocolos clásicos; potencias en % del FTP), importador de archivos .zwo/.mrc/.erg
   (`importar.ts`, categoría automática por intensidad),
   entrenamientos propios (`propios.ts`, se guardan en el navegador) y tipos.
@@ -626,6 +626,12 @@ descargaba el .tcx, con una única vuelta (el FIT con una vuelta por intervalo s
 más fuerte) = descanso, las flojas del principio = calentamiento y las del final = vuelta a la calma (`intensity` del lap en el
 FIT; Active/Resting en el TCX, que ahora también lleva un Lap por bloque). Probado con el lector oficial de Garmin
 (@garmin/fitsdk): archivo íntegro, 10 vueltas con su tipo. Las sesiones antiguas también salen con bloques (tienen `vueltas`).
+
+13-12: **42 entrenos exprés** (idea de Jesús: exigirse con poco tiempo), 6 por categoría de 20′ a 45′ (uno cada 5′) en
+Entrenamiento rápido, Test, Endurance, Sweet Spot, Tempo, Threshold y VO2Max (no en Recovery ni Tapering): `EXPRES_*` en
+biblioteca.ts (ids `b-ex-{cat}-{min}`, salen al final de cada carpeta; helper `serie` para over-unders y critérium). Tests con
+`estimaFtp` (rampa 1′ 0,75; 5′ 0,8; 8′ 0,9; 10′ 0,92; 12′ 0,91; 20′ 0,95). Comprobado: los 42 duran justo lo que dicen y todos
+tienen calentamiento que se puede saltar. Biblioteca: 193 (los logros de biblioteca suben solos con `TOTAL_BIBLIOTECA`).
 
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
