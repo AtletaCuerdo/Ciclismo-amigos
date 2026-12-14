@@ -450,6 +450,16 @@
         "strava": {
           ".validate": "newData.hasChildren(['t']) && newData.child('t').isNumber() && (!newData.child('refresh').exists() || (newData.child('refresh').isString() && newData.child('refresh').val().length < 200))"
         },
+        "plan": {
+          "$id": {
+            ".validate": "newData.hasChildren(['id', 'dia', 'entreno', 't']) && newData.child('dia').isString() && newData.child('dia').val().length === 10 && newData.child('t').isNumber() && newData.child('entreno').hasChildren(['id', 'nombre', 'bloques'])"
+          }
+        },
+        "ayuda": {
+          "$id": {
+            ".validate": "newData.isNumber()"
+          }
+        },
         "$otro": {
           ".validate": false
         }

@@ -3,6 +3,7 @@
  * no llenar el inicio. En el inicio queda solo una línea con el circuito elegido.
  */
 import { circuitoPorId, desnivelDe, longitudDe } from '../recorrido/circuitos';
+import { Ayuda } from './Ayuda';
 import { SelectorCircuito } from './SelectorCircuito';
 
 interface Props {
@@ -24,6 +25,7 @@ export function PantallaCircuitos({ elegido, onElegir, grupetas, onGrupetas, ftp
           ← Inicio
         </button>
         <h2>🗺️ Circuitos</h2>
+        <Ayuda clave="circuitos" />
       </div>
       <SelectorCircuito elegido={elegido} onElegir={onElegir} grupetas={grupetas} onGrupetas={onGrupetas} ftp={ftp} />
       <div className="botones-tcx">

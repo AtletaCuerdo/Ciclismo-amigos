@@ -3,6 +3,7 @@
  * También material (bici, ruedas, casco) y equipaciones dibujadas.
  */
 import { MATERIAL, NUTRICION_TIENDA as NUTRICION, existencias, tieneEquipacion, tieneMaterial, type Despensa, type IdNutricion, type Material } from '../entrenamiento/ridecoins';
+import { Ayuda } from './Ayuda';
 import { EQUIPACIONES_TIENDA, type EquipacionTienda } from '../recorrido/equipacionesTienda';
 import type { Avatar } from '../recorrido/avatar';
 import { FisicaVirtual, equipoAvatar } from '../recorrido/fisica';
@@ -69,6 +70,7 @@ export function PantallaTienda({
     <section className="panel tienda">
       <div className="cabecera-panel">
         <h2><Moneda /> Tienda</h2>
+        <Ayuda clave="tienda" />
         <button className="boton-secundario" onClick={onVolver}>
           Volver
         </button>

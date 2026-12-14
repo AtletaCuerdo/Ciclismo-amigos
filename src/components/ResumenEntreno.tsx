@@ -16,6 +16,9 @@ import { analizarFc } from '../entrenamiento/analisisFc';
 import { AnalisisFrecuencia } from './AnalisisFrecuencia';
 import type { EntrenoGuardado } from '../entrenamiento/tipos';
 import { Moneda } from './Moneda';
+import { ZonasEntreno } from './ZonasEntreno';
+import { cargarPerfil, fcMaxima } from '../recorrido/avatar';
+import { tssDe } from '../entrenamiento/zonas';
 
 interface Props {
   entreno: Entreno;
@@ -99,6 +102,9 @@ export function ResumenEntreno({
     () => analizarFc(entreno.muestras, entreno.resumen.bloques, anteriores),
     [entreno, anteriores],
   );
+  const ftpSesion = r.ftp ?? ftpActual ?? cargarPerfil().ftp;
+  const fcMax = useMemo(() => fcMaxima(cargarPerfil()), []);
+  const tss = r.tss ?? tssDe(entreno.muestras, ftpSesion);
   const [xp, setXp] = useState<{ ganados: number; nivel: number; sube: boolean } | null>(null);
 
   // Logros conseguidos con esta sesión
@@ -235,6 +241,7 @@ export function ResumenEntreno({
           unidad="kcal"
         />
         {r.desnivelM > 0 && <Metrica etiqueta="Desnivel +" valor={r.desnivelM} unidad="m" />}
+        {tss !== undefined && <Metrica etiqueta="TSS" valor={tss} unidad="" />}
         {r.segundosRueda !== undefined && r.segundosRueda > 0 && (
           <div className="metrica metrica-rueda">
             <div className="metrica-etiqueta">🌬️ A rueda</div>
@@ -247,6 +254,8 @@ export function ResumenEntreno({
       </div>
 
       <MejoresYBloques entreno={entreno} />
+
+      <ZonasEntreno muestras={entreno.muestras} ftp={ftpSesion} fcMax={fcMax} />
 
       {errorGuardado ? (
         <p className="aviso">

@@ -3,6 +3,7 @@
  * y, con la sesión iniciada, ver el estado de la sincronización y cerrar sesión.
  */
 import { useState } from 'react';
+import { Ayuda } from './Ayuda';
 import { cerrarSesion, crearCuenta, entrarConCorreo, entrarConGoogle, mensajeCuenta, recordarClave, type Usuario } from '../cuenta/cuenta';
 
 export type EstadoSync =
@@ -54,6 +55,7 @@ export function PantallaCuenta({ usuario, cargando, sync, onRefrescar, onVolver,
           </button>
         )}
         <h2>{obligatoria ? 'Te damos la bienvenida a RideCrew' : 'Tu cuenta'}</h2>
+        {!obligatoria && <Ayuda clave="cuenta" />}
       </div>
 
       {cargando ? (

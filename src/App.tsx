@@ -1,4 +1,5 @@
 import { cargarGraficos, guardarGraficos, type Graficos } from './recorrido/graficos';
+import { Ayuda } from './components/Ayuda';
 import { equipacionTiendaPorId, ponerEquipacion } from './recorrido/equipacionesTienda';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
@@ -56,6 +57,10 @@ import type { EscenaFinal } from './components/EscenaFinal';
 import { tituloRueda, type Entreno } from './entrenamiento/tipos';
 import { useGrabacion, type ValoresActuales } from './entrenamiento/useGrabacion';
 import { mejorHoraCadencia, mejoresVatios, muestrasDeCortes } from './entrenamiento/resumen';
+import { tssDe } from './entrenamiento/zonas';
+import { PantallaCalendario, HoyTeToca } from './components/PantallaCalendario';
+import { sincronizarPlan, desactivarNubePlan } from './calendario/plan';
+import { sincronizarAyuda, desactivarNubeAyuda } from './ayuda/ayuda';
 import { conNivel } from './entrenamiento/nivelPublico';
 import { borrarSesionEnCurso, guardarSesionEnCurso, leerSesionEnCurso, sesionLogrosVacia, type SesionEnCurso } from './entrenamiento/sesionEnCurso';
 import { CATALOGO } from './entrenamientos/catalogo';
@@ -164,7 +169,8 @@ type Pantalla =
   | 'circuitos'
   | 'resumenes'
   | 'admin'
-  | 'tienda';
+  | 'tienda'
+  | 'calendario';
 
 /** Resultado de un segmento recién terminado (con la tabla del grupo cuando llega). */
 export interface ResultadoSegmento {
@@ -468,6 +474,9 @@ export default function App() {
       if (r.historialCambiado || r.subidos) setVersionHistorial((v) => v + 1);
       nube.activarEspejo();
       nubeRef.current = nube;
+      // Calendario y explicaciones ya vistas (aparte: si faltan las reglas nuevas, lo demás sigue)
+      void sincronizarPlan(fb, uid).catch(() => {});
+      void sincronizarAyuda(fb, uid).catch(() => {});
       setSync({ tipo: 'ok', subidos: r.subidos, bajados: r.bajados, hora: Date.now() });
     } catch (e) {
       const codigo = String((e as { code?: string })?.code ?? e);
@@ -486,6 +495,8 @@ export default function App() {
     if (!usuario) {
       nubeRef.current = null;
       desactivarEspejo();
+      desactivarNubePlan();
+      desactivarNubeAyuda();
       setSync({ tipo: 'nada' });
       return;
     }
@@ -2437,6 +2448,9 @@ export default function App() {
           ? { w: ftpPor20, texto: '95 % de tu mejor media de 20′ de hoy: puede que tu FTP haya subido' }
           : undefined;
     const nombreEntreno = sesion.nombres.length ? [...new Set(sesion.nombres)].join(' + ') : undefined;
+    if (nombreEntreno) entreno.resumen.nombre = nombreEntreno.slice(0, 120);
+    const tss = tssDe(entreno.muestras, perfil.ftp);
+    if (tss !== undefined) entreno.resumen.tss = tss;
     // RideCoins de la sesión (ya fuera del recorrido: leer el historial tarda un momento)
     const anteriores = await listarEntrenos().catch(() => []);
     const monedas = calcularMonedas(entreno.muestras, entreno.inicio, {
@@ -2903,8 +2917,11 @@ export default function App() {
             onEntrar={entrarProgramada}
           />
 
+          <HoyTeToca version={versionHistorial} onEmpezar={empezarEntreno} onVerCalendario={() => setPantalla('calendario')} />
+
           <CircuitoElegido elegido={circuitoId} grupetas={grupetasAlEmpezar} onCambiar={() => setPantalla('circuitos')} />
 
+          <div className="fila-ayuda-inicio">{!verAsistente && <Ayuda clave="inicio" />}</div>
           <section className="acciones-principales">
             <button className="accion accion-libre" onClick={rodarLibre}>
               <span className="accion-icono" aria-hidden>🏞️</span>
@@ -2938,6 +2955,11 @@ export default function App() {
               <span className="accion-icono" aria-hidden>📊</span>
               <strong>Resúmenes</strong>
               <span>Tu mes y tu año: totales, lo más destacado y para compartir</span>
+            </button>
+            <button className="accion accion-calendario" onClick={() => setPantalla('calendario')}>
+              <span className="accion-icono" aria-hidden>📅</span>
+              <strong>Calendario</strong>
+              <span>Lo que has rodado cada día y planifica tu semana o tu mes</span>
             </button>
             <button className="accion accion-historial" onClick={() => setPantalla('historial')}>
               <span className="accion-icono" aria-hidden>🗂️</span>
@@ -3170,6 +3192,16 @@ export default function App() {
         />
       )}
 
+      {pantalla === 'calendario' && (
+        <PantallaCalendario
+          version={versionHistorial}
+          entrenamientos={todosLosEntrenos}
+          tricoach={tricoach.entrenos}
+          onEmpezar={empezarEntreno}
+          onVolver={volver}
+        />
+      )}
+
       {pantalla === 'historial' && (
         <section className="pantalla">
           <div className="cabecera-pantalla">
@@ -3177,6 +3209,7 @@ export default function App() {
               ← Inicio
             </button>
             <h2>Historial</h2>
+            <Ayuda clave="historial" />
           </div>
           <Historial version={versionHistorial} onBorrado={() => setVersionHistorial((v) => v + 1)} />
         </section>
@@ -3189,6 +3222,7 @@ export default function App() {
               ← Inicio
             </button>
             <h2>Ajustes</h2>
+            <Ayuda clave="ajustes" />
           </div>
           {avisoStrava && (
             <div className="aviso aviso-strava" onClick={() => setAvisoStrava(null)}>

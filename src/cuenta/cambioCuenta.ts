@@ -36,6 +36,10 @@ const PERSONALES = [
   'rodillos.fichaTricoach',
   'rodillos.altaAvisada',
   'rodillos.adminVisto',
+  'rodillos.plan',
+  'rodillos.planBorrados',
+  'rodillos.tssCache',
+  'rodillos.ayudaVista',
 ];
 const PREFIJOS_PERSONALES = ['rodillos.fantasma.'];
 

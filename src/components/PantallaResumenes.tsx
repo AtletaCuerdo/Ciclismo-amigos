@@ -4,6 +4,7 @@
  * Todo sale del historial (con cuenta, el mismo en todos los dispositivos).
  */
 import { useEffect, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import { listarEntrenos } from '../entrenamiento/almacen';
 import type { EntrenoGuardado } from '../entrenamiento/tipos';
 import { circuitoPorId } from '../recorrido/circuitos';
@@ -153,6 +154,7 @@ export function PantallaResumenes({ onVolver }: { onVolver: () => void }) {
           ← Inicio
         </button>
         <h2>📊 Resúmenes</h2>
+        <Ayuda clave="resumenes" />
       </div>
 
       <div className="pestanas-ranking" role="tablist">

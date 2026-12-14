@@ -3,6 +3,7 @@
  * tiene cuenta, cuánto ha rodado y cuántas plazas de la aplicación de Strava quedan.
  */
 import { useEffect, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import {
   adminVistoEn,
   borrarCuenta,
@@ -101,6 +102,7 @@ export function PantallaAdmin({ onVolver, onVisto }: { onVolver: () => void; onV
           ← Inicio
         </button>
         <h2>🛡️ Administración</h2>
+        <Ayuda clave="admin" />
         <button className="boton-secundario" onClick={cargar}>
           Actualizar
         </button>

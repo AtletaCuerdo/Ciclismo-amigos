@@ -3,6 +3,7 @@
  * y el récord de cada segmento del circuito.
  */
 import { useEffect, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import { leerRankings, type FilaRanking } from '../multijugador/rankings';
 import { tablaGrupo, type MarcaGrupo } from '../recorrido/records';
 import { segmentosDe, textoTiempo } from '../recorrido/segmentos';
@@ -57,6 +58,7 @@ export function PantallaRankings({ onVolver }: { onVolver: () => void }) {
           ← Inicio
         </button>
         <h2>🏆 Rankings del grupo</h2>
+        <Ayuda clave="rankings" />
       </div>
       <p className="detalle">Totales de siempre de cada uno. Se actualizan al terminar cada sesión.</p>
 

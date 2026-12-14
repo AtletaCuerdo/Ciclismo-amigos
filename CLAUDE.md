@@ -31,7 +31,7 @@ tiene que llamarse dentro del propio clic.
   **subir VERSION si cambia su generación**), humano con IK de piernas, brazos, agarre de dedos y
   tronco ajustado al manillar (`ciclistaHumano.ts`), casco y gafas (`equipamiento.ts`), zapatillas
   (`zapatilla.ts`), avatar, física, perfil de 17 km y terreno.
-- `src/entrenamientos/`: 193 entrenamientos: base (`catalogo.ts`) + biblioteca ampliada (`biblioteca.ts`,
+- `src/entrenamientos/`: 193 entrenamientos (y `texto.ts`, entrenos escritos como texto): base (`catalogo.ts`) + biblioteca ampliada (`biblioteca.ts`,
   propia, basada en protocolos clásicos; potencias en % del FTP), importador de archivos .zwo/.mrc/.erg
   (`importar.ts`, categoría automática por intensidad),
   entrenamientos propios (`propios.ts`, se guardan en el navegador) y tipos.
@@ -632,6 +632,27 @@ Entrenamiento rápido, Test, Endurance, Sweet Spot, Tempo, Threshold y VO2Max (n
 biblioteca.ts (ids `b-ex-{cat}-{min}`, salen al final de cada carpeta; helper `serie` para over-unders y critérium). Tests con
 `estimaFtp` (rampa 1′ 0,75; 5′ 0,8; 8′ 0,9; 10′ 0,92; 12′ 0,91; 20′ 0,95). Comprobado: los 42 duran justo lo que dicen y todos
 tienen calentamiento que se puede saltar. Biblioteca: 193 (los logros de biblioteca suben solos con `TOTAL_BIBLIOTECA`).
+
+14-12: **ideas de intervals.icu** (Jesús). 1) Zonas al terminar y en el historial («📊 Zonas», `DetalleSesion`):
+tiempo exacto en las 7 zonas de vatios de Coggan (% del FTP de esa sesión) y en 5 de pulso (% de la FC máx.: <60, 60-70,
+70-80, 80-90, >90; solo con ≥ 60 s de pulso) — `entrenamiento/zonas.ts` + `ZonasEntreno.tsx` (clases `.zonas-tabla`; ojo,
+`.tabla-zonas` es la de PanelFtp). Las sesiones guardan `resumen.tss` (NP 30 s, IF = NP/FTP) y `resumen.nombre` (entreno).
+2) **Escribir un entreno como texto** (`entrenamientos/texto.ts`, `EditorTexto.tsx`; solo por tiempo): «- 10m 65%»,
+«50-75%» rampa, «240w», «Z1-Z7», «libre»; «4x» repite hasta la línea en blanco (2 pasos fijos → `intervalos`, si no
+`serie`); líneas sin duración = títulos. «✍️ Nuevo escribiendo (texto)» y «✍️ Texto» en cada tarjeta (`aTexto`; quita la
+horquilla). Categoría automática o elegida; casilla para compartir. Ida y vuelta probada con los 193 del catálogo.
+3) **📅 Calendario** (`PantallaCalendario.tsx`, botón en Inicio): mes con las sesiones (✅ duración · TSS), totales por
+semana y mes, detalle del día (W, ppm, km, TSS, kcal, zonas). Programar entrenos en hoy o días futuros (buscador),
+cambiarlos de día o quitarlos; los de TriCoach salen en su fecha. Plan en `calendario/plan.ts`: `rodillos.plan` y
+`usuarios/{uid}/plan/{id}` = { id, dia, entreno (copia), t } (gana el `t` más nuevo; lo quitado va a `borrados/c_{id}`).
+Hecho = sesión de ese día con el id en `entrenosCompletados` o el mismo `resumen.nombre`. En el inicio, «📅 Hoy te toca»
+(`HoyTeToca`) con «▶ Empezar». TSS de sesiones antiguas: calculado una vez (`rodillos.tssCache`).
+4) **Explicación la primera vez + ⓘ** en todas las pantallas (`ayuda/ayuda.ts` con los textos `AYUDAS`, `Ayuda.tsx` con
+portal a body): inicio (tras el asistente), entrenamientos, ficha, crear, texto, calendario, historial, tienda, rankings,
+resúmenes, circuitos, tu ciclista, ajustes, cuenta, admin y recorrido. Vistas en `rodillos.ayudaVista` y
+`usuarios/{uid}/ayuda/{clave}` (número). Al añadir una pantalla, añadir su texto en `AYUDAS`.
+Reglas nuevas (`plan`, `ayuda`) probadas en el emulador (10 casos) y **subidas por mí** el 14-12 (copia de las anteriores
+comprobada; tras subir, iguales al archivo).
 
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).

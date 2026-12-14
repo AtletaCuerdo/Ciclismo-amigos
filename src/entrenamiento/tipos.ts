@@ -64,6 +64,10 @@ export interface Resumen {
   /** Mejores vatios de la sesión ([segundos, W]) y FTP que tenía el ciclista: para «Tu evolución». */
   mejores?: [number, number][];
   ftp?: number;
+  /** Nombre del entrenamiento hecho (para el calendario); sin él, rodaje libre. */
+  nombre?: string;
+  /** TSS de la sesión (potencia normalizada y FTP de ese día). */
+  tss?: number;
   /** Huella del análisis de pulso (series principales y vatios por pulsación), para comparar con próximas sesiones. */
   fc?: { clave: string; ef: number };
 }

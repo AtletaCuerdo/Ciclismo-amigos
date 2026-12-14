@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import {
   CASCOS,
   COLORES_PELO,
@@ -188,6 +189,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
           ← Inicio
         </button>
         <h2>Tu ciclista</h2>
+        <Ayuda clave="avatar" />
         <button className="boton-secundario" onClick={() => cambiar(alAzar())}>
           🎲 Al azar
         </button>

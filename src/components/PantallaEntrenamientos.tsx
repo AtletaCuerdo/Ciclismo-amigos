@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import {
   CATEGORIAS,
   desplegar,
@@ -162,6 +163,7 @@ export function PantallaEntrenamientos({
             ← Categorías
           </button>
           <h2 style={{ color: cat.color }}>{cat.nombre}</h2>
+          <Ayuda clave="entrenamientos" automatica={false} />
         </div>
         <p className="detalle">{cat.descripcion}</p>
         {categoria === 'amigos' && (
@@ -299,6 +301,7 @@ export function PantallaEntrenamientos({
           ← Inicio
         </button>
         <h2>Entrenamientos</h2>
+        <Ayuda clave="entrenamientos" />
       </div>
       <p className="detalle">
         Entrenamientos guiados en modo ERG: el rodillo pone la resistencia justa para cada tramo según tu FTP ({ftp} W).
@@ -388,6 +391,7 @@ function FichaEntrenamiento({
           ← {volverA ?? cat?.nombre}
         </button>
         <h2>{entreno.nombre}</h2>
+        <Ayuda clave="ficha" />
       </div>
       {entreno.deAmigo && (
         <p className="detalle">

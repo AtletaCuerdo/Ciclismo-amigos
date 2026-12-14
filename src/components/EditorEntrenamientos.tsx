@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import {
   CATEGORIAS,
   HORQUILLAS,
@@ -13,6 +14,7 @@ import {
 } from '../entrenamientos/tipos';
 import { GraficaEntrenamiento } from './GraficaEntrenamiento';
 import { ImportarEntrenamientos } from './ImportarEntrenamientos';
+import { EditorTexto } from './EditorTexto';
 
 interface Props {
   propios: Entrenamiento[];
@@ -301,6 +303,7 @@ export function EditorEntrenamientos({
   onDejarDeCompartir,
 }: Props) {
   const [editando, setEditando] = useState<Entrenamiento | null>(null);
+  const [enTexto, setEnTexto] = useState<Entrenamiento | null>(null);
   const [unidad, setUnidadEstado] = useState<Unidad>(leerUnidad);
   const setUnidad = (u: Unidad) => {
     setUnidadEstado(u);
@@ -328,6 +331,26 @@ export function EditorEntrenamientos({
   };
   const tramos = useMemo(() => (editando ? desplegar(editando.bloques) : []), [editando]);
 
+  if (enTexto) {
+    const esNuevo = !propios.some((x) => x.id === enTexto.id);
+    return (
+      <EditorTexto
+        inicial={enTexto}
+        esNuevo={esNuevo}
+        ftp={ftp}
+        yaCompartido={compartidos.has(enTexto.id)}
+        onProbar={onProbar}
+        onVolver={() => setEnTexto(null)}
+        onGuardar={(e, compartir) => {
+          onGuardar(esNuevo ? [...propios, e] : propios.map((x) => (x.id === e.id ? e : x)));
+          setEnTexto(null);
+          setAviso(`«${e.nombre}» guardado en tus entrenamientos.`);
+          if (compartir) void alternarCompartir(e);
+        }}
+      />
+    );
+  }
+
   if (!editando) {
     return (
       <section className="pantalla">
@@ -336,6 +359,7 @@ export function EditorEntrenamientos({
             ← Inicio
           </button>
           <h2>Crea tus entrenamientos</h2>
+          <Ayuda clave="crear" />
         </div>
         <p className="detalle">
           Tus entrenamientos aparecen también en su categoría de «Entrenamientos» (marcados como «Mío»). Con «Compartir» los
@@ -344,6 +368,9 @@ export function EditorEntrenamientos({
         {aviso && <p className="aviso-compartir">{aviso}</p>}
         <button className="boton-principal" onClick={() => setEditando(NUEVO())}>
           + Nuevo entrenamiento
+        </button>
+        <button className="boton-secundario boton-texto" onClick={() => setEnTexto({ ...NUEVO(), bloques: [] })}>
+          ✍️ Nuevo escribiendo (texto)
         </button>
         <ImportarEntrenamientos ftp={ftp} onGuardar={(nuevos) => onGuardar([...propios, ...nuevos])} />
         <div className="lista-entrenos">
@@ -364,6 +391,9 @@ export function EditorEntrenamientos({
                   <span className="acciones-fila">
                     <button className="boton-secundario" onClick={() => setEditando(e)}>
                       Editar
+                    </button>
+                    <button className="boton-secundario" onClick={() => setEnTexto(e)} title="Editarlo escribiendo los pasos como texto">
+                      ✍️ Texto
                     </button>
                     <button className="boton-secundario" onClick={() => void alternarCompartir(e)} disabled={ocupado === e.id}>
                       {compartidos.has(e.id) ? 'Dejar de compartir' : '👥 Compartir'}
@@ -408,6 +438,7 @@ export function EditorEntrenamientos({
           ← Mis entrenamientos
         </button>
         <h2>{propios.some((x) => x.id === e.id) ? 'Editar entrenamiento' : 'Nuevo entrenamiento'}</h2>
+        <Ayuda clave="crear" automatica={false} />
       </div>
 
       <div className="rejilla-formulario">

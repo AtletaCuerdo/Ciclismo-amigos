@@ -6,6 +6,7 @@ import { BotonStrava, textosStrava } from './Strava';
 import type { EntrenoGuardado } from '../entrenamiento/tipos';
 import { formatearTiempo } from './Metrica';
 import { EvolucionVatios } from './EvolucionVatios';
+import { DetalleSesion } from './DetalleSesion';
 
 interface Props {
   /** Cambia cada vez que se guarda un entrenamiento, para recargar la lista. */
@@ -25,6 +26,7 @@ const formatoFecha = new Intl.DateTimeFormat('es-ES', {
 export function Historial({ version, onBorrado }: Props & { onBorrado?: () => void }) {
   const [entrenos, setEntrenos] = useState<EntrenoGuardado[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<string | null>(null);
 
   const recargar = () =>
     listarEntrenos()
@@ -107,7 +109,10 @@ export function Historial({ version, onBorrado }: Props & { onBorrado?: () => vo
           const r = g.resumen;
           return (
             <li key={g.id}>
-              <div className="historial-fecha">{formatoFecha.format(g.inicio)}</div>
+              <div className="historial-fecha">
+                {formatoFecha.format(g.inicio)}
+                {r.nombre && <span className="historial-nombre"> · {r.nombre}</span>}
+              </div>
               <div className="historial-datos">
                 <span>{formatearTiempo(r.duracionS)}</span>
                 <span>{(r.distanciaM / 1000).toFixed(2)} km</span>
@@ -123,6 +128,9 @@ export function Historial({ version, onBorrado }: Props & { onBorrado?: () => vo
                 )}
               </div>
               <div className="historial-acciones">
+                <button className="boton-secundario" onClick={() => setAbierta(abierta === g.id ? null : g.id)} aria-expanded={abierta === g.id}>
+                  📊 Zonas
+                </button>
                 <button
                   className="boton-secundario"
                   onClick={() => void descargar(g, 'fit')}
@@ -143,6 +151,7 @@ export function Historial({ version, onBorrado }: Props & { onBorrado?: () => vo
                   Borrar
                 </button>
               </div>
+              {abierta === g.id && <DetalleSesion g={g} />}
             </li>
           );
         })}

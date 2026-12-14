@@ -3,6 +3,7 @@
  * marcador (HUD) y el perfil de la vuelta. Se carga de forma diferida.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ayuda } from './Ayuda';
 import { colorPulso, guardarCalidad, type Avatar, type Calidad } from '../recorrido/avatar';
 import { EscenaRecorrido, type DatosYo, type OtroCiclista, type VistaCamara } from '../recorrido/escena';
 import type { Graficos } from '../recorrido/graficos';
@@ -904,6 +905,7 @@ export default function VistaRecorrido({
           >
             {grabacion.corriendo ? 'Pausa' : grabacion.hayDatos ? 'Seguir' : 'Empezar'}
           </button>
+          <Ayuda clave="recorrido" />
           {/* En el móvil los botones secundarios van en «☰ Más» (si no, tapan el marcador) */}
           <button
             className={`boton-secundario boton-mas ${masAbierto ? 'activo' : ''}`}
