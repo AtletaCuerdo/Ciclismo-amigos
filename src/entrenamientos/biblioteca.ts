@@ -198,15 +198,94 @@ const Z2_CAMBIOS: Def[] = [
   { id: 'b-z2c-150-umbral', nombre: 'Gran fondo con umbral 2 h 30′', categoria: 'endurance', descripcion: 'Dos horas y media en zona 2 con 5′ al umbral (Z4) cada 15′.', bloques: fondoConCambios(150, 15, [[5, 95]]) },
 ];
 
+/** Serie de varias partes: n × ([min, %], [min, %]…). */
+const serie = (n: number, partes: [number, number][]): Bloque => ({
+  tipo: 'serie',
+  repeticiones: n,
+  partes: partes.map(([min, potencia]) => ({ duracionS: m(min), potencia })),
+});
+
+// ---- Exprés: 6 por categoría, de 20′ a 45′ (uno cada 5′), para exigirse con poco tiempo ----
+
+const EXPRES_RAPIDO: Def[] = [
+  { id: 'b-ex-rap-20', nombre: 'Over-unders exprés 20′', categoria: 'rapido', descripcion: 'Cuatro bloques de 1′30″ al 95 % que rematan con 30″ al 118 %: aprender a sufrir justo por encima del umbral.', bloques: [r(5, 50, 78), serie(4, [[1.5, 95], [0.5, 118]]), c(2, 55), r(5, 60, 42)] },
+  { id: 'b-ex-rap-25', nombre: '15/15 exprés 25′', categoria: 'rapido', descripcion: 'Dieciséis series de 15″ al 135 % con 15″ suaves. Ocho minutos que se hacen eternos.', bloques: [r(6, 50, 80), c(1, 60), s(16, 0.25, 135, 0.25, 50), c(3, 55), r(7, 60, 42)] },
+  { id: 'b-ex-rap-30', nombre: 'Minuto a minuto 30′', categoria: 'rapido', descripcion: 'Diez veces 1′ al 108 % y 1′ suave. Fácil de entender, difícil de terminar.', bloques: [r(6, 50, 78), s(10, 1, 108, 1, 55), r(4, 60, 42)] },
+  { id: 'b-ex-rap-35', nombre: 'Sprints y umbral 35′', categoria: 'rapido', descripcion: 'Tres sprints de 15″ para despertar y luego 2 × 6′ en tu FTP.', bloques: [r(6, 50, 78), s(3, 0.25, 170, 1.75, 50), c(2, 55), s(2, 6, 100, 2, 55), r(5, 60, 42)] },
+  { id: 'b-ex-rap-40', nombre: 'Critérium 40′', categoria: 'rapido', descripcion: 'Como una carrera en circuito: 3′ al 88 %, un ataque de 30″ al 140 % y 1′30″ para recuperar, seis veces.', bloques: [r(6, 50, 78), serie(6, [[3, 88], [0.5, 140], [1.5, 65]]), r(4, 60, 42)] },
+  { id: 'b-ex-rap-45', nombre: 'Todo en 45′', categoria: 'rapido', descripcion: 'Sweet spot, umbral y VO2 en una sola sesión: 8′ al 88 %, 3 × 4′ al 102 % y 4 × 30″ al 130 %.', bloques: [r(6, 50, 78), c(8, 88), c(2, 60), s(3, 4, 102, 2, 55), c(2, 55), s(4, 0.5, 130, 1, 50), r(3, 60, 42)] },
+];
+
+const EXPRES_TEST: Def[] = [
+  { id: 'b-ex-test-20', nombre: 'Test de rampa exprés 20′', categoria: 'test', descripcion: 'Escalones de 1′ desde el 70 % que suben un 6 % cada minuto. Pulsa «Terminar» cuando no puedas más. FTP = 75 % de tu mejor minuto.', estimaFtp: { ventanaS: 60, factor: 0.75, texto: '75 % de tu mejor minuto' }, bloques: [r(3, 40, 60), ...Array.from({ length: 17 }, (_, i) => c(1, 70 + i * 6))] },
+  { id: 'b-ex-test-25', nombre: 'Test de 5′ exprés 25′', categoria: 'test', descripcion: 'Versión corta del test de PAM: calentamiento con activaciones y 5′ a tope sin ERG. FTP = 80 % de la media.', estimaFtp: { ventanaS: m(5), factor: 0.8, texto: '80 % de tu mejor media de 5 minutos' }, bloques: [r(8, 45, 75), s(2, 0.5, 110, 1, 55), c(3, 55), libre(5, 115), r(6, 55, 40)] },
+  { id: 'b-ex-test-30', nombre: 'Test de 8′ exprés 30′', categoria: 'test', descripcion: 'Un solo esfuerzo de 8′ a tope sin ERG (el de 2 × 8′ en la mitad de tiempo). FTP = 90 % de la media.', estimaFtp: { ventanaS: m(8), factor: 0.9, texto: '90 % de tu mejor media de 8 minutos' }, bloques: [r(10, 45, 75), s(2, 1, 100, 1, 55), c(3, 55), libre(8, 105), r(5, 55, 40)] },
+  { id: 'b-ex-test-35', nombre: 'Test de 10 minutos 35′', categoria: 'test', descripcion: 'Diez minutos a tope sin ERG, buen equilibrio entre duración y precisión. FTP = 92 % de la media.', estimaFtp: { ventanaS: m(10), factor: 0.92, texto: '92 % de tu mejor media de 10 minutos' }, bloques: [r(10, 45, 75), s(2, 1, 100, 1, 55), c(4, 55), libre(10, 104), r(7, 55, 40)] },
+  { id: 'b-ex-test-40', nombre: 'Test de 12 minutos 40′', categoria: 'test', descripcion: 'Doce minutos a tope sin ERG. FTP = 91 % de la media.', estimaFtp: { ventanaS: m(12), factor: 0.91, texto: '91 % de tu mejor media de 12 minutos' }, bloques: [r(10, 45, 75), s(2, 1, 100, 1, 55), c(4, 55), libre(12, 102), r(10, 55, 40)] },
+  { id: 'b-ex-test-45', nombre: 'Test de 20′ exprés 45′', categoria: 'test', descripcion: 'El test de 20′ sin el bloque previo de 5′: calentar, activar y 20′ a tope sin ERG. FTP = 95 % de la media.', estimaFtp: { ventanaS: m(20), factor: 0.95, texto: '95 % de tu mejor media de 20 minutos' }, bloques: [r(8, 45, 72), s(3, 1, 100, 1, 55), c(4, 55), libre(20, 100), r(7, 55, 40)] },
+];
+
+const EXPRES_ENDURANCE: Def[] = [
+  { id: 'b-ex-end-20', nombre: 'Zona 2 exprés 20′', categoria: 'endurance', descripcion: 'Trece minutos en zona 2 alta (72 %): fondo en poco tiempo.', bloques: [r(4, 45, 65), c(13, 72), r(3, 65, 45)] },
+  { id: 'b-ex-end-25', nombre: 'Zona 2 con cadencia 25′', categoria: 'endurance', descripcion: 'Cuatro bloques de 2′ al 76 % a 100 rpm con 2′ al 68 % a cadencia normal.', bloques: [r(4, 45, 65), s(4, 2, 76, 2, 68), r(5, 65, 45)] },
+  { id: 'b-ex-end-30', nombre: 'Fondo alto 30′', categoria: 'endurance', descripcion: 'Veinte minutos seguidos al 75 %, el techo de la zona 2.', bloques: [r(5, 45, 68), c(20, 75), r(5, 65, 45)] },
+  { id: 'b-ex-end-35', nombre: 'Zona 2 con chispazos 35′', categoria: 'endurance', descripcion: 'Zona 2 con 1′ al 105 % cada 6′ para que el fondo no se haga plano.', bloques: [r(5, 45, 65), ...rep(4, [c(5, 72), c(1, 105)]), r(6, 65, 45)] },
+  { id: 'b-ex-end-40', nombre: 'Zona 2 progresiva 40′', categoria: 'endurance', descripcion: 'Tres bloques de 10′ que suben del 68 % al 76 %: termina en lo alto de la zona 2.', bloques: [r(5, 45, 65), c(10, 68), c(10, 72), c(10, 76), r(5, 65, 45)] },
+  { id: 'b-ex-end-45', nombre: 'Fondo con tempo 45′', categoria: 'endurance', descripcion: 'Zona 2 con dos bloques de 5′ al 85 %: fondo con un punto de exigencia.', bloques: [r(5, 45, 65), c(10, 72), c(5, 85), c(10, 72), c(5, 85), c(5, 70), r(5, 65, 45)] },
+];
+
+const EXPRES_SWEETSPOT: Def[] = [
+  { id: 'b-ex-ss-20', nombre: 'Sweet spot 10′', categoria: 'sweetspot', descripcion: 'Diez minutos seguidos al 90 %. Lo mínimo que se nota.', bloques: [r(5, 45, 75), c(10, 90), r(5, 65, 45)] },
+  { id: 'b-ex-ss-25', nombre: 'Sweet spot 2 × 7′', categoria: 'sweetspot', descripcion: 'Dos bloques de 7′ al 90 % con 2′ suaves.', bloques: [r(5, 45, 75), s(2, 7, 90, 2, 60), r(2, 60, 45)] },
+  { id: 'b-ex-ss-30', nombre: 'Sweet spot 3 × 6′', categoria: 'sweetspot', descripcion: 'Tres bloques de 6′ al 91 % con 2′ suaves.', bloques: [r(5, 45, 75), s(3, 6, 91, 2, 60), r(1, 60, 45)] },
+  { id: 'b-ex-ss-35', nombre: 'Sweet spot 2 × 11′', categoria: 'sweetspot', descripcion: 'Dos bloques de 11′ al 90 %: veintidós minutos de calidad en poco más de media hora.', bloques: [r(5, 45, 75), s(2, 11, 90, 2, 60), r(4, 60, 45)] },
+  { id: 'b-ex-ss-40', nombre: 'Sweet spot 3 × 8′', categoria: 'sweetspot', descripcion: 'Tres bloques de 8′ al 92 % con 2′ suaves.', bloques: [r(6, 45, 75), s(3, 8, 92, 2, 60), r(4, 60, 45)] },
+  { id: 'b-ex-ss-45', nombre: 'Sweet spot 2 × 15′', categoria: 'sweetspot', descripcion: 'El clásico 2 × 15′ al 90 % con 3′ de recuperación, en 45 minutos.', bloques: [r(6, 45, 75), s(2, 15, 90, 3, 60), r(3, 60, 45)] },
+];
+
+const EXPRES_TEMPO: Def[] = [
+  { id: 'b-ex-tem-20', nombre: 'Tempo 12′', categoria: 'tempo', descripcion: 'Doce minutos seguidos al 83 %.', bloques: [r(4, 45, 72), c(12, 83), r(4, 65, 45)] },
+  { id: 'b-ex-tem-25', nombre: 'Tempo 2 × 8′', categoria: 'tempo', descripcion: 'Dos bloques de 8′ al 85 % con 1′ suave.', bloques: [r(5, 45, 72), s(2, 8, 85, 1, 60), r(2, 60, 45)] },
+  { id: 'b-ex-tem-30', nombre: 'Tempo 20′ seguido', categoria: 'tempo', descripcion: 'Veinte minutos sin parar al 84 %: ritmo de grupeta que aprieta.', bloques: [r(5, 45, 72), c(20, 84), r(5, 65, 45)] },
+  { id: 'b-ex-tem-35', nombre: 'Tempo 3 × 8′', categoria: 'tempo', descripcion: 'Tres bloques de 8′ al 86 % con 1′30″ suaves.', bloques: [r(5, 45, 72), s(3, 8, 86, 1.5, 60), r(1.5, 60, 45)] },
+  { id: 'b-ex-tem-40', nombre: 'Tempo progresivo 40′', categoria: 'tempo', descripcion: 'Treinta minutos seguidos que suben del 80 % al 90 % en cuatro escalones.', bloques: [r(5, 45, 72), c(8, 80), c(8, 84), c(8, 88), c(6, 90), r(5, 65, 45)] },
+  { id: 'b-ex-tem-45', nombre: 'Tempo con cambios 45′', categoria: 'tempo', descripcion: 'Cuatro veces 6′ al 84 % que acaban con 1′30″ al 95 %, sin descanso entre medias.', bloques: [r(6, 45, 72), ...rep(4, [c(6, 84), c(1.5, 95)]), c(3, 65), r(6, 60, 45)] },
+];
+
+const EXPRES_THRESHOLD: Def[] = [
+  { id: 'b-ex-umb-20', nombre: 'Umbral 3 × 3′', categoria: 'threshold', descripcion: 'Tres bloques de 3′ al 102 % con 1′30″ suaves.', bloques: [r(5, 45, 78), s(3, 3, 102, 1.5, 55), r(1.5, 55, 45)] },
+  { id: 'b-ex-umb-25', nombre: 'Over-under 25′', categoria: 'threshold', descripcion: 'Tres veces 2′ al 95 % + 1′ al 108 %, con 2′ suaves: subir el umbral desde arriba y desde abajo.', bloques: [r(5, 45, 78), serie(3, [[2, 95], [1, 108], [2, 55]]), r(5, 60, 45)] },
+  { id: 'b-ex-umb-30', nombre: 'Umbral 2 × 8′', categoria: 'threshold', descripcion: 'Dos bloques de 8′ en tu FTP con 3′ suaves.', bloques: [r(6, 45, 78), s(2, 8, 100, 3, 55), r(2, 55, 45)] },
+  { id: 'b-ex-umb-35', nombre: 'Umbral 4 × 4′', categoria: 'threshold', descripcion: 'Cuatro bloques de 4′ al 103 % con 2′ suaves.', bloques: [r(6, 45, 78), s(4, 4, 103, 2, 55), r(5, 60, 45)] },
+  { id: 'b-ex-umb-40', nombre: 'Umbral 2 × 10′', categoria: 'threshold', descripcion: 'Dos bloques de 10′ al 99 % con 4′ de recuperación.', bloques: [r(7, 45, 78), s(2, 10, 99, 4, 55), r(5, 60, 45)] },
+  { id: 'b-ex-umb-45', nombre: 'Umbral 3 × 8′', categoria: 'threshold', descripcion: 'Tres bloques de 8′ en tu FTP con 3′ suaves: 24 minutos de umbral.', bloques: [r(7, 45, 78), s(3, 8, 100, 3, 55), r(5, 60, 45)] },
+];
+
+const EXPRES_VO2MAX: Def[] = [
+  { id: 'b-ex-vo2-20', nombre: 'VO2 30/15 20′', categoria: 'vo2max', descripcion: 'Doce series de 30″ al 125 % con solo 15″ de descanso.', bloques: [r(5, 50, 80), c(1, 60), s(12, 0.5, 125, 0.25, 50), r(5, 60, 42)] },
+  { id: 'b-ex-vo2-25', nombre: 'VO2 5 × 2′', categoria: 'vo2max', descripcion: 'Cinco bloques de 2′ al 115 % con 1′30″ suaves.', bloques: [r(6, 50, 80), s(5, 2, 115, 1.5, 50), r(1.5, 55, 42)] },
+  { id: 'b-ex-vo2-30', nombre: 'VO2 4 × 3′', categoria: 'vo2max', descripcion: 'Cuatro bloques de 3′ al 112 % con 2′ suaves.', bloques: [r(6, 50, 80), c(2, 60), s(4, 3, 112, 2, 50), r(2, 55, 42)] },
+  { id: 'b-ex-vo2-35', nombre: '40/20 doble 35′', categoria: 'vo2max', descripcion: 'Dos bloques de 10 × (40″ al 120 % + 20″ suaves) con 4′ entre ellos.', bloques: [r(6, 50, 80), c(2, 60), s(10, 40 / 60, 120, 20 / 60, 50), c(4, 50), s(10, 40 / 60, 120, 20 / 60, 50), r(3, 60, 42)] },
+  { id: 'b-ex-vo2-40', nombre: 'VO2 5 × 3′', categoria: 'vo2max', descripcion: 'Cinco bloques de 3′ al 112 % con 3′ suaves.', bloques: [r(7, 50, 80), c(2, 60), s(5, 3, 112, 3, 50), r(1, 55, 42)] },
+  { id: 'b-ex-vo2-45', nombre: 'Pirámide VO2 45′', categoria: 'vo2max', descripcion: 'Pirámide 1′-2′-3′-2′-1′ del 120 % al 110 % con el mismo tiempo de descanso, y remate de 6 × 30″ al 125 %.', bloques: [r(7, 50, 80), c(2, 60), c(1, 120), c(1, 50), c(2, 115), c(2, 50), c(3, 110), c(3, 50), c(2, 115), c(2, 50), c(1, 120), c(3, 50), s(6, 0.5, 125, 0.5, 50), c(3, 50), r(7, 60, 42)] },
+];
+
 export const BIBLIOTECA: Entrenamiento[] = [
   ...RECOVERY,
   ...RAPIDO,
+  ...EXPRES_RAPIDO,
   ...TEST,
+  ...EXPRES_TEST,
   ...ENDURANCE,
   ...Z2_CAMBIOS,
+  ...EXPRES_ENDURANCE,
   ...SWEETSPOT,
+  ...EXPRES_SWEETSPOT,
   ...TAPERING,
   ...TEMPO,
+  ...EXPRES_TEMPO,
   ...THRESHOLD,
+  ...EXPRES_THRESHOLD,
   ...VO2MAX,
+  ...EXPRES_VO2MAX,
 ];
