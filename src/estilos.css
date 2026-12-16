@@ -5770,3 +5770,30 @@ a.boton-secundario {
   .chip-cal { font-size: 0; padding: 0; height: 6px; border-radius: 3px; }
   .calendario-total-mes { margin-left: 0; width: 100%; text-align: center; }
 }
+
+/* Zonas en el editor por bloques */
+.potencia-con-zona { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.selector-zona select {
+  font-size: 0.8rem; padding: 4px 6px; border-radius: 6px; max-width: 100%;
+  background: var(--panel-2, #16233b); color: var(--texto, #e2e8f0); border: 1px solid var(--borde, rgba(255,255,255,0.15));
+  border-left: 4px solid var(--color-zona, #94a3b8);
+}
+.selector-zona.zona-Z1 { --color-zona: #94a3b8; }
+.selector-zona.zona-Z2 { --color-zona: #60a5fa; }
+.selector-zona.zona-Z3 { --color-zona: #4ade80; }
+.selector-zona.zona-Z4 { --color-zona: #facc15; }
+.selector-zona.zona-Z5 { --color-zona: #fb923c; }
+.selector-zona.zona-Z6 { --color-zona: #ef4444; }
+.selector-zona.zona-Z7 { --color-zona: #a855f7; }
+
+/* Modificar antes de empezar */
+.fondo-modificar { z-index: 950; }
+.modal.modificar-entreno { max-width: 980px; padding: 0; overflow: hidden; }
+.modificar-entreno > .cabecera-panel { padding: 14px 16px 0; }
+.modificar-cuerpo { overflow-y: auto; min-height: 0; padding: 0 16px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.modificar-entreno > .botones-pie { padding: 12px 16px 16px; margin: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.nombre-copia { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 12px; max-width: 420px; }
+@media (max-width: 640px) {
+  .fondo-modificar { padding: 0; }
+  .modal.modificar-entreno { max-height: 100dvh; height: 100dvh; border-radius: 0; }
+}

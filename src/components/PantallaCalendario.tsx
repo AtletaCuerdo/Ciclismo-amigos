@@ -15,6 +15,7 @@ interface Props {
   /** Entrenos de la semana de TriCoach (con `fecha`). */
   tricoach: Entrenamiento[];
   onEmpezar: (e: Entrenamiento) => void;
+  onModificar?: (e: Entrenamiento) => void;
   onVolver: () => void;
 }
 
@@ -94,7 +95,7 @@ function cumple(p: Programado, g: EntrenoGuardado) {
   return diaDe(g.inicio) === p.dia && (g.resumen.entrenosCompletados?.includes(p.entreno.id) || g.resumen.nombre === p.entreno.nombre);
 }
 
-export function PantallaCalendario({ version, entrenamientos, tricoach, onEmpezar, onVolver }: Props) {
+export function PantallaCalendario({ version, entrenamientos, tricoach, onEmpezar, onModificar, onVolver }: Props) {
   const hoy = diaDe(Date.now());
   const [mes, setMes] = useState(() => {
     const d = new Date();
@@ -328,6 +329,11 @@ export function PantallaCalendario({ version, entrenamientos, tricoach, onEmpeza
                     ▶ Empezar
                   </button>
                 )}
+                {!ok && elegido === hoy && onModificar && (
+                  <button className="boton-secundario boton-mini" onClick={() => onModificar(p.entreno)}>
+                    ✏️ Modificar
+                  </button>
+                )}
                 {!ok && (
                   <button className="boton-secundario boton-mini" onClick={() => setMoviendo(p.id)}>
                     ↔ Cambiar de día
@@ -358,9 +364,16 @@ export function PantallaCalendario({ version, entrenamientos, tricoach, onEmpeza
               </div>
               <GraficaEntrenamiento tramos={tr} alto={42} />
               {elegido === hoy && (
-                <button className="boton-principal boton-mini" onClick={() => onEmpezar(e)}>
-                  ▶ Empezar
-                </button>
+                <span className="acciones-fila">
+                  <button className="boton-principal boton-mini" onClick={() => onEmpezar(e)}>
+                    ▶ Empezar
+                  </button>
+                  {onModificar && (
+                    <button className="boton-secundario boton-mini" onClick={() => onModificar(e)}>
+                      ✏️ Modificar
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           );
@@ -453,7 +466,17 @@ function ElegirEntreno({
 }
 
 /** Aviso del inicio: los entrenos programados para hoy que aún no se han hecho. */
-export function HoyTeToca({ version, onEmpezar, onVerCalendario }: { version: number; onEmpezar: (e: Entrenamiento) => void; onVerCalendario: () => void }) {
+export function HoyTeToca({
+  version,
+  onEmpezar,
+  onModificar,
+  onVerCalendario,
+}: {
+  version: number;
+  onEmpezar: (e: Entrenamiento) => void;
+  onModificar?: (e: Entrenamiento) => void;
+  onVerCalendario: () => void;
+}) {
   const plan = usePlan();
   const hoy = diaDe(Date.now());
   const [hoySesiones, setHoySesiones] = useState<EntrenoGuardado[]>([]);
@@ -482,9 +505,16 @@ export function HoyTeToca({ version, onEmpezar, onVerCalendario }: { version: nu
               <span>
                 {p.entreno.nombre} <small>· {formatoDuracion(duracionTotal(tr))} · TSS {tssPlan(tr)}</small>
               </span>
-              <button className="boton-principal boton-mini" onClick={() => onEmpezar(p.entreno)}>
-                ▶ Empezar
-              </button>
+              <span className="acciones-fila">
+                <button className="boton-principal boton-mini" onClick={() => onEmpezar(p.entreno)}>
+                  ▶ Empezar
+                </button>
+                {onModificar && (
+                  <button className="boton-secundario boton-mini" onClick={() => onModificar(p.entreno)}>
+                    ✏️ Modificar
+                  </button>
+                )}
+              </span>
             </div>
           );
         })}

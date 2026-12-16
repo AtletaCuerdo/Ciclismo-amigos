@@ -15,6 +15,7 @@ import {
 import { GraficaEntrenamiento } from './GraficaEntrenamiento';
 import { ImportarEntrenamientos } from './ImportarEntrenamientos';
 import { EditorTexto } from './EditorTexto';
+import { ZONAS_EDITOR, zonaEditorDe } from '../entrenamiento/zonas';
 
 interface Props {
   propios: Entrenamiento[];
@@ -80,21 +81,62 @@ function Duracion({ s, onCambiar, minS = 5 }: { s: number; onCambiar: (s: number
 type Unidad = 'pct' | 'w';
 
 function Potencia({ pct, onCambiar, unidad, ftp, sufijoPct }: { pct: number; onCambiar: (pct: number) => void; unidad: Unidad; ftp: number; sufijoPct: string }) {
-  if (unidad === 'w') {
-    const w = Math.round((pct * ftp) / 100);
-    return (
+  // `gen` rehace el campo numérico cuando se elige una zona (si no, se quedaría el texto de antes)
+  const [gen, setGen] = useState(0);
+  const campo =
+    unidad === 'w' ? (
       <Numero
-        key={`w${ftp}`}
-        valor={w}
+        key={`w${ftp}-${gen}`}
+        valor={Math.round((pct * ftp) / 100)}
         min={Math.round(ftp * 0.2)}
         max={Math.round(ftp * 2.5)}
         sufijo="W"
         // Se guarda en % del FTP (con un decimal): así sigue valiendo si cambias de FTP o lo compartes
         onCambiar={(v) => onCambiar(Math.round(((v * 100) / ftp) * 10) / 10)}
       />
+    ) : (
+      <Numero key={`pct-${gen}`} valor={pct} min={20} max={250} sufijo={sufijoPct} onCambiar={onCambiar} />
     );
-  }
-  return <Numero key="pct" valor={pct} min={20} max={250} sufijo={sufijoPct} onCambiar={onCambiar} />;
+  return (
+    <span className="potencia-con-zona">
+      {campo}
+      <SelectorZona
+        pct={pct}
+        ftp={ftp}
+        onElegir={(v) => {
+          onCambiar(v);
+          setGen((g) => g + 1);
+        }}
+      />
+    </span>
+  );
+}
+
+const vatiosDe = (pct: number, ftp: number) => Math.round((pct * ftp) / 100);
+
+/**
+ * Desplegable de zonas (Z1-Z7) con su % del FTP y los vatios de TU zona (FTP de Ajustes). Al elegir una,
+ * la potencia se pone en el centro de la zona y luego se afina a mano. Marca la zona en la que cae lo escrito.
+ */
+function SelectorZona({ pct, ftp, onElegir }: { pct: number; ftp: number; onElegir: (pct: number) => void }) {
+  const i = zonaEditorDe(pct);
+  const z = ZONAS_EDITOR[i];
+  return (
+    <span className={`selector-zona zona-${z.id}`} title={`Tu ${z.id} ${z.nombre}: ${z.min}-${z.max} % del FTP = ${vatiosDe(z.min, ftp)}-${vatiosDe(z.max, ftp)} W`}>
+      <select
+        value={i}
+        aria-label="Zona de potencia"
+        onChange={(e) => onElegir(ZONAS_EDITOR[Number(e.target.value)].centro)}
+      >
+        {ZONAS_EDITOR.map((zz, k) => (
+          <option key={zz.id} value={k}>
+            {zz.id} {zz.nombre} · {k === 0 ? `< ${zz.max + 1}` : k === ZONAS_EDITOR.length - 1 ? `> ${zz.min - 1}` : `${zz.min}-${zz.max}`} % ·{' '}
+            {k === 0 ? `< ${vatiosDe(zz.max + 1, ftp)}` : k === ZONAS_EDITOR.length - 1 ? `> ${vatiosDe(zz.min - 1, ftp)}` : `${vatiosDe(zz.min, ftp)}-${vatiosDe(zz.max, ftp)}`} W
+          </option>
+        ))}
+      </select>
+    </span>
+  );
 }
 
 /**
@@ -292,6 +334,110 @@ function leerUnidad(): Unidad {
 
 const NOMBRE_BLOQUE = { constante: 'Constante', rampa: 'Rampa', intervalos: 'Series', serie: 'Series de varias partes' } as const;
 
+/**
+ * Lista de bloques editable (constante, rampa, series…) con «Potencia en vatios / % del FTP» y zonas. La usan
+ * «Crea tus entrenamientos» y «Modificar antes de empezar».
+ */
+export function EditorBloques({ bloques, onCambiar, ftp }: { bloques: Bloque[]; onCambiar: (b: Bloque[]) => void; ftp: number }) {
+  const [unidad, setUnidadEstado] = useState<Unidad>(leerUnidad);
+  const setUnidad = (u: Unidad) => {
+    setUnidadEstado(u);
+    try {
+      localStorage.setItem(CLAVE_UNIDAD, u);
+    } catch {
+      // no es grave
+    }
+  };
+  // Sube al mover o quitar bloques: así cada campo se rehace con su valor
+  const [gen, setGen] = useState(0);
+  const cambiarBloque = (i: number, b: Bloque) => onCambiar(bloques.map((x, k) => (k === i ? b : x)));
+  const mover = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= bloques.length) return;
+    const b = [...bloques];
+    [b[i], b[j]] = [b[j], b[i]];
+    setGen((g) => g + 1);
+    onCambiar(b);
+  };
+  const quitar = (i: number) => {
+    setGen((g) => g + 1);
+    onCambiar(bloques.filter((_, k) => k !== i));
+  };
+  return (
+    <div className="editor-bloques">
+      <div className="unidad-potencia" role="group" aria-label="Escribir la potencia en">
+        <span>Potencia en:</span>
+        <button className={unidad === 'w' ? 'activa' : ''} onClick={() => setUnidad('w')}>
+          Vatios
+        </button>
+        <button className={unidad === 'pct' ? 'activa' : ''} onClick={() => setUnidad('pct')}>
+          % del FTP
+        </button>
+        {unidad === 'w' && <small>Con tu FTP de {ftp} W. Se guarda en % del FTP: si tu FTP cambia, se ajusta solo.</small>}
+      </div>
+
+      <ol className="lista-bloques">
+        {bloques.map((b, i) => (
+          <li key={`${gen}-${i}`} className="bloque">
+            <strong>{NOMBRE_BLOQUE[b.tipo]}</strong>
+            <EditorBloque b={b} onCambiar={(nb) => cambiarBloque(i, nb)} unidad={unidad} ftp={ftp} />
+            <span className="acciones-fila">
+              <button className="boton-icono" onClick={() => mover(i, -1)} aria-label="Subir">↑</button>
+              <button className="boton-icono" onClick={() => mover(i, 1)} aria-label="Bajar">↓</button>
+              <button
+                className="boton-icono boton-peligro"
+                onClick={() => quitar(i)}
+                aria-label="Quitar"
+              >
+                ✕
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="botones-anadir">
+        <span>Añadir:</span>
+        <button className="boton-secundario" onClick={() => onCambiar([...bloques, { tipo: 'constante', duracionS: 300, potencia: 75 }])}>
+          + Constante
+        </button>
+        <button className="boton-secundario" onClick={() => onCambiar([...bloques, { tipo: 'rampa', duracionS: 300, desde: 50, hasta: 75 }])}>
+          + Rampa
+        </button>
+        <button
+          className="boton-secundario"
+          onClick={() =>
+            onCambiar([...bloques, { tipo: 'intervalos', repeticiones: 4, onS: 120, onPotencia: 105, offS: 120, offPotencia: 55 }])
+          }
+        >
+          + Series
+        </button>
+        <button
+          className="boton-secundario"
+          title="Bloque que se repite con las partes que quieras: 5 × (4′ + 20″ + 3′ + 2′)"
+          onClick={() =>
+            onCambiar([
+                ...bloques,
+                {
+                  tipo: 'serie',
+                  repeticiones: 4,
+                  partes: [
+                    { duracionS: 240, potencia: 90 },
+                    { duracionS: 20, potencia: 90 },
+                    { duracionS: 180, potencia: 100 },
+                    { duracionS: 120, potencia: 60 },
+                  ],
+                },
+              ])
+          }
+        >
+          + Series de varias partes
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function EditorEntrenamientos({
   propios,
   ftp,
@@ -304,15 +450,6 @@ export function EditorEntrenamientos({
 }: Props) {
   const [editando, setEditando] = useState<Entrenamiento | null>(null);
   const [enTexto, setEnTexto] = useState<Entrenamiento | null>(null);
-  const [unidad, setUnidadEstado] = useState<Unidad>(leerUnidad);
-  const setUnidad = (u: Unidad) => {
-    setUnidadEstado(u);
-    try {
-      localStorage.setItem(CLAVE_UNIDAD, u);
-    } catch {
-      // no es grave
-    }
-  };
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const alternarCompartir = async (e: Entrenamiento) => {
@@ -417,14 +554,6 @@ export function EditorEntrenamientos({
   }
 
   const e = editando;
-  const cambiarBloque = (i: number, b: Bloque) => setEditando({ ...e, bloques: e.bloques.map((x, k) => (k === i ? b : x)) });
-  const mover = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= e.bloques.length) return;
-    const b = [...e.bloques];
-    [b[i], b[j]] = [b[j], b[i]];
-    setEditando({ ...e, bloques: b });
-  };
   const guardar = () => {
     const lista = propios.some((x) => x.id === e.id) ? propios.map((x) => (x.id === e.id ? e : x)) : [...propios, e];
     onGuardar(lista);
@@ -467,78 +596,7 @@ export function EditorEntrenamientos({
         {formatoDuracion(duracionTotal(tramos))} · TSS {tss(tramos)}
       </p>
 
-      <div className="unidad-potencia" role="group" aria-label="Escribir la potencia en">
-        <span>Potencia en:</span>
-        <button className={unidad === 'w' ? 'activa' : ''} onClick={() => setUnidad('w')}>
-          Vatios
-        </button>
-        <button className={unidad === 'pct' ? 'activa' : ''} onClick={() => setUnidad('pct')}>
-          % del FTP
-        </button>
-        {unidad === 'w' && <small>Con tu FTP de {ftp} W. Se guarda en % del FTP: si tu FTP cambia, se ajusta solo.</small>}
-      </div>
-
-      <ol className="lista-bloques">
-        {e.bloques.map((b, i) => (
-          <li key={i} className="bloque">
-            <strong>{NOMBRE_BLOQUE[b.tipo]}</strong>
-            <EditorBloque b={b} onCambiar={(nb) => cambiarBloque(i, nb)} unidad={unidad} ftp={ftp} />
-            <span className="acciones-fila">
-              <button className="boton-icono" onClick={() => mover(i, -1)} aria-label="Subir">↑</button>
-              <button className="boton-icono" onClick={() => mover(i, 1)} aria-label="Bajar">↓</button>
-              <button
-                className="boton-icono boton-peligro"
-                onClick={() => setEditando({ ...e, bloques: e.bloques.filter((_, k) => k !== i) })}
-                aria-label="Quitar"
-              >
-                ✕
-              </button>
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      <div className="botones-anadir">
-        <span>Añadir:</span>
-        <button className="boton-secundario" onClick={() => setEditando({ ...e, bloques: [...e.bloques, { tipo: 'constante', duracionS: 300, potencia: 75 }] })}>
-          + Constante
-        </button>
-        <button className="boton-secundario" onClick={() => setEditando({ ...e, bloques: [...e.bloques, { tipo: 'rampa', duracionS: 300, desde: 50, hasta: 75 }] })}>
-          + Rampa
-        </button>
-        <button
-          className="boton-secundario"
-          onClick={() =>
-            setEditando({ ...e, bloques: [...e.bloques, { tipo: 'intervalos', repeticiones: 4, onS: 120, onPotencia: 105, offS: 120, offPotencia: 55 }] })
-          }
-        >
-          + Series
-        </button>
-        <button
-          className="boton-secundario"
-          title="Bloque que se repite con las partes que quieras: 5 × (4′ + 20″ + 3′ + 2′)"
-          onClick={() =>
-            setEditando({
-              ...e,
-              bloques: [
-                ...e.bloques,
-                {
-                  tipo: 'serie',
-                  repeticiones: 4,
-                  partes: [
-                    { duracionS: 240, potencia: 90 },
-                    { duracionS: 20, potencia: 90 },
-                    { duracionS: 180, potencia: 100 },
-                    { duracionS: 120, potencia: 60 },
-                  ],
-                },
-              ],
-            })
-          }
-        >
-          + Series de varias partes
-        </button>
-      </div>
+      <EditorBloques bloques={e.bloques} onCambiar={(bloques) => setEditando({ ...e, bloques })} ftp={ftp} />
 
       <div className="botones-pie">
         <button className="boton-principal" onClick={guardar} disabled={!e.nombre.trim() || e.bloques.length === 0}>

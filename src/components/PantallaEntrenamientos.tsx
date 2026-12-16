@@ -21,6 +21,8 @@ interface Props {
   /** true si hay rodillo inteligente con control (ERG) conectado. */
   hayErg: boolean;
   onEmpezar: (e: Entrenamiento) => void;
+  /** «✏️ Modificar antes de empezar». */
+  onModificar?: (e: Entrenamiento) => void;
   onVolver: () => void;
   /** Entrenamientos que han compartido los amigos. */
   deAmigos: Entrenamiento[];
@@ -79,6 +81,7 @@ export function PantallaEntrenamientos({
   onCambiarFtp,
   hayErg,
   onEmpezar,
+  onModificar,
   onVolver,
   deAmigos,
   errorAmigos,
@@ -143,6 +146,7 @@ export function PantallaEntrenamientos({
         onCambiarFtp={onCambiarFtp}
         hayErg={hayErg}
         onEmpezar={() => onEmpezar(elegido)}
+        onModificar={onModificar ? () => onModificar(elegido) : undefined}
         onVolver={() => setElegido(null)}
         volverA={categoria === 'amigos' ? AMIGOS.nombre : categoria === 'tricoach' ? CARPETA_TRICOACH.nombre : undefined}
         onCompartir={elegido.origen === 'tricoach' && !elegido.deAmigo ? () => onCompartir(elegido) : undefined}
@@ -357,6 +361,7 @@ function FichaEntrenamiento({
   onCambiarFtp,
   hayErg,
   onEmpezar,
+  onModificar,
   onVolver,
   volverA,
   onGuardarCopia,
@@ -370,6 +375,7 @@ function FichaEntrenamiento({
   onCambiarFtp: (w: number) => void;
   hayErg: boolean;
   onEmpezar: () => void;
+  onModificar?: () => void;
   onVolver: () => void;
   volverA?: string;
   onGuardarCopia?: () => void;
@@ -438,6 +444,11 @@ function FichaEntrenamiento({
       <button className="boton-principal boton-grande" onClick={onEmpezar}>
         Empezar entrenamiento
       </button>
+      {onModificar && (
+        <button className="boton-secundario boton-grande" onClick={onModificar}>
+          ✏️ Modificar antes de empezar
+        </button>
+      )}
       {onCompartir && (
         <button
           className="boton-secundario boton-grande"

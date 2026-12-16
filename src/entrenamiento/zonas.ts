@@ -84,3 +84,20 @@ export function tssDe(muestras: Muestra[], ftp: number): number | undefined {
   const fi = np / ftp;
   return Math.round((muestras.length / 3600) * fi * fi * 100);
 }
+
+/** Zonas de vatios para el editor: límites en % del FTP (enteros) y el valor que se pone al elegirla. */
+export const ZONAS_EDITOR = [
+  { id: 'Z1', nombre: 'Recuperación', min: 40, max: 55, centro: 50 },
+  { id: 'Z2', nombre: 'Resistencia', min: 56, max: 75, centro: 65 },
+  { id: 'Z3', nombre: 'Tempo', min: 76, max: 90, centro: 83 },
+  { id: 'Z4', nombre: 'Umbral', min: 91, max: 105, centro: 98 },
+  { id: 'Z5', nombre: 'VO2 máx.', min: 106, max: 120, centro: 113 },
+  { id: 'Z6', nombre: 'Anaeróbica', min: 121, max: 150, centro: 135 },
+  { id: 'Z7', nombre: 'Neuromuscular', min: 151, max: 250, centro: 160 },
+] as const;
+
+/** Zona (índice en ZONAS_EDITOR) de una potencia en % del FTP. */
+export function zonaEditorDe(pct: number) {
+  const i = ZONAS_POTENCIA.findIndex((z) => pct / 100 < z.hasta);
+  return i < 0 ? ZONAS_POTENCIA.length - 1 : i;
+}

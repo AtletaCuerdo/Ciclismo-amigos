@@ -59,6 +59,7 @@ import { useGrabacion, type ValoresActuales } from './entrenamiento/useGrabacion
 import { mejorHoraCadencia, mejoresVatios, muestrasDeCortes } from './entrenamiento/resumen';
 import { tssDe } from './entrenamiento/zonas';
 import { PantallaCalendario, HoyTeToca } from './components/PantallaCalendario';
+import { ModificarEntreno } from './components/ModificarEntreno';
 import { sincronizarPlan, desactivarNubePlan } from './calendario/plan';
 import { sincronizarAyuda, desactivarNubeAyuda } from './ayuda/ayuda';
 import { conNivel } from './entrenamiento/nivelPublico';
@@ -2132,6 +2133,8 @@ export default function App() {
     bloquesRef.current = bloques.slice(0, 60);
   };
 
+  /** «✏️ Modificar antes de empezar»: entreno abierto en el editor rápido. */
+  const [modificando, setModificando] = useState<Entrenamiento | null>(null);
   const empezarEntreno = (e: Entrenamiento) => {
     const tramos = desplegar(e.bloques);
     trazaRef.current = [];
@@ -2780,6 +2783,18 @@ export default function App() {
       {avisoBluetooth}
 
       {/* ================= INICIO ================= */}
+      {modificando && (
+        <ModificarEntreno
+          entreno={modificando}
+          ftp={perfil.ftp}
+          onCerrar={() => setModificando(null)}
+          onGuardarMio={(e) => guardarPropiosCompartidos([...propios, e])}
+          onEmpezar={(e) => {
+            setModificando(null);
+            empezarEntreno(e);
+          }}
+        />
+      )}
       {pantalla === 'inicio' && (
         <>
           {sesionPendiente && !enRecorrido && (
@@ -2917,7 +2932,7 @@ export default function App() {
             onEntrar={entrarProgramada}
           />
 
-          <HoyTeToca version={versionHistorial} onEmpezar={empezarEntreno} onVerCalendario={() => setPantalla('calendario')} />
+          <HoyTeToca version={versionHistorial} onEmpezar={empezarEntreno} onModificar={setModificando} onVerCalendario={() => setPantalla('calendario')} />
 
           <CircuitoElegido elegido={circuitoId} grupetas={grupetasAlEmpezar} onCambiar={() => setPantalla('circuitos')} />
 
@@ -3158,6 +3173,7 @@ export default function App() {
           onCambiarFtp={(ftp) => cambiarPerfil({ ...perfil, ftp })}
           hayErg={hayErg}
           onEmpezar={empezarEntreno}
+          onModificar={setModificando}
           onVolver={volver}
           tricoach={tricoach}
           onCompartir={compartirEntreno}
@@ -3198,6 +3214,7 @@ export default function App() {
           entrenamientos={todosLosEntrenos}
           tricoach={tricoach.entrenos}
           onEmpezar={empezarEntreno}
+          onModificar={setModificando}
           onVolver={volver}
         />
       )}

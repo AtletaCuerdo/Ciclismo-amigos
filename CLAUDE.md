@@ -654,6 +654,14 @@ resúmenes, circuitos, tu ciclista, ajustes, cuenta, admin y recorrido. Vistas e
 Reglas nuevas (`plan`, `ayuda`) probadas en el emulador (10 casos) y **subidas por mí** el 14-12 (copia de las anteriores
 comprobada; tras subir, iguales al archivo).
 
+16-12: editor por bloques con **zonas** (Jesús): junto a cada potencia, `SelectorZona` (EditorEntrenamientos) con Z1-Z7
+(`ZONAS_EDITOR`/`zonaEditorDe` en zonas.ts: % del FTP y vatios con el FTP de Ajustes); al elegir una se pone su centro
+(50/65/83/98/113/135/160 %) y se afina a mano; si se escribe a mano, marca la zona en que cae. La lista de bloques es ahora
+`EditorBloques` (exportado). **✏️ Modificar antes de empezar** (`ModificarEntreno.tsx`, estado `modificando` en App): en la
+ficha del entreno, en el Calendario (hoy) y en «Hoy te toca»; edita una copia de los bloques solo para esa sesión (mismo id y
+nombre: el calendario y TriCoach lo reconocen), «↺ Dejarlo como estaba» y casilla «Guardarlo también en mis entrenos»
+(propio nuevo «… (mío)»). No está en el selector de entrenos del recorrido. Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

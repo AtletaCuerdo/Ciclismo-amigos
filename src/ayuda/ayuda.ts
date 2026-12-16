@@ -40,6 +40,7 @@ export const AYUDAS = {
     puntos: [
       'La gráfica enseña cada bloque; la altura es el % de tu FTP.',
       'TSS = carga del entreno (100 = una hora a tope de tu FTP).',
+      '✏️ «Modificar antes de empezar»: cambia duraciones, series, zonas o vatios solo para hoy (y, si quieres, guárdalo en tus entrenos).',
       'Puedes compartirlo con el grupo o guardarte una copia para cambiarlo en «Crea tus entrenamientos».',
     ],
   },
@@ -47,7 +48,7 @@ export const AYUDAS = {
     titulo: '✏️ Crea tus entrenamientos',
     intro: 'Diseña tus propias sesiones; aparecen también en su categoría de «Entrenamientos» marcadas como «Mío».',
     puntos: [
-      '«+ Nuevo entrenamiento»: por bloques (constante, rampa, series…).',
+      '«+ Nuevo entrenamiento»: por bloques (constante, rampa, series…). Junto a cada potencia, el desplegable de zonas (Z1-Z7) te dice el % y TUS vatios de cada zona.',
       '«✍️ Nuevo escribiendo (texto)»: escribe los pasos como «- 10m 65%» o «4x» para repetir. Lo más rápido.',
       'Importa archivos .zwo, .mrc o .erg de otras apps.',
       '«👥 Compartir» lo pone en «Compartidos» para todo el grupo.',
