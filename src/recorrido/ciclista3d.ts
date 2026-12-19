@@ -8,6 +8,7 @@
  * - Al cambiar de bici o ruedas se reconstruye; al cambiar colores solo se repintan.
  * - Mientras se cargan los modelos humanos se muestra un ciclista sencillo hecho con primitivas.
  */
+import { cambiaAtuendo } from './ropaCorrer';
 import * as THREE from 'three';
 import type { Avatar } from './avatar';
 import {
@@ -434,6 +435,7 @@ export class Ciclista3D {
       avatar.ruedas !== a.ruedas ||
       avatar.especie !== a.especie ||
       avatar.corre !== a.corre ||
+      (!!avatar.corre && cambiaAtuendo(avatar, a)) ||
       avatar.sexo !== a.sexo ||
       avatar.pelo !== a.pelo ||
       avatar.barba !== a.barba ||

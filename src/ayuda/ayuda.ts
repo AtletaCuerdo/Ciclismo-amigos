@@ -118,6 +118,7 @@ export const AYUDAS = {
     puntos: [
       'Colores, equipación, casco, bici y ruedas.',
       'La bici, las ruedas y el casco cambian tu velocidad (aerodinámica y peso).',
+      'Corriendo, la ropa y las zapatillas solo cambian tu aspecto: vas a la velocidad de tu cinta.',
       'Lo que tiene 🔒 se compra con RideCoins.',
     ],
   },

@@ -12,6 +12,8 @@ export default function VistaPreviaAvatar({ avatar, className }: { avatar: Avata
   const contenedor = useRef<HTMLDivElement>(null);
   const ciclista = useRef<Ciclista3D | null>(null);
   const avatarInicial = useRef(avatar);
+  const corre = useRef(false);
+  corre.current = !!avatar.corre;
 
   useEffect(() => {
     const div = contenedor.current!;
@@ -78,7 +80,10 @@ export default function VistaPreviaAvatar({ avatar, className }: { avatar: Avata
       id = requestAnimationFrame(bucle);
       const dt = Math.min(0.1, reloj.getDelta());
       giro.rotation.y += dt * 0.5;
-      c.pedalear(6, 85, dt);
+      // Corriendo va de pie: la cámara se aleja un poco para que quepa entero
+      camara.position.set(0, corre.current ? 1.25 : 1.3, corre.current ? 4 : 3.4);
+      camara.lookAt(0, corre.current ? 0.92 : 0.75, 0);
+      c.pedalear(corre.current ? 3.2 : 6, 85, dt);
       renderer.render(escena, camara);
     };
     bucle();

@@ -8,6 +8,7 @@
  * Los contadores de la despensa solo suben: al juntar dos aparatos se queda el mayor de cada uno.
  */
 import { equipacionTiendaPorId } from '../recorrido/equipacionesTienda';
+import { prendaCorrer } from '../recorrido/ropaCorrer';
 import type { EntrenoGuardado, Muestra } from './tipos';
 
 export type IdNutricion =
@@ -133,6 +134,16 @@ export function comprarEquipacion(d: Despensa | undefined, id: string): Despensa
   return { ...x, gastado: x.gastado + e.precio, material: [...(x.material ?? []), `equipacion:${id}`] };
 }
 
+// Ropa y zapatillas de correr (recorrido/ropaCorrer.ts), en la misma lista: «correr:id»
+export const tieneCorrer = (d: Despensa | undefined, id: string) => prendaCorrer(id)?.precio === 0 || !!d?.material?.includes(`correr:${id}`);
+
+export function comprarCorrer(d: Despensa | undefined, id: string): Despensa {
+  const x = normalizarDespensa(d);
+  const p = prendaCorrer(id);
+  if (!p || tieneCorrer(x, id)) return x;
+  return { ...x, gastado: x.gastado + p.precio, material: [...(x.material ?? []), `correr:${id}`] };
+}
+
 /** Se regala lo que ya se llevaba antes de existir la tienda (sin gastar nada). */
 export function regalarMaterial(d: Despensa | undefined, ids: string[]): Despensa {
   const x = normalizarDespensa(d);
@@ -153,7 +164,7 @@ export function normalizarDespensa(x: unknown): Despensa {
     }
     return r;
   };
-  const material = Array.isArray(d.material) ? d.material.filter((m): m is string => IDS_MATERIAL.has(m as string) || (typeof m === 'string' && m.startsWith('equipacion:') && !!equipacionTiendaPorId(m.slice(11)))) : [];
+  const material = Array.isArray(d.material) ? d.material.filter((m): m is string => IDS_MATERIAL.has(m as string) || (typeof m === 'string' && m.startsWith('equipacion:') && !!equipacionTiendaPorId(m.slice(11))) || (typeof m === 'string' && m.startsWith('correr:') && !!prendaCorrer(m.slice(7)))) : [];
   return {
     gastado: contador(d.gastado),
     compradas: lista(d.compradas),

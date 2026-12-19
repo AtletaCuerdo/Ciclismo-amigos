@@ -2,10 +2,11 @@
  * 🪙 Tienda: gastar RideCoins en nutrición para tomarla durante la sesión.
  * También material (bici, ruedas, casco) y equipaciones dibujadas.
  */
-import { MATERIAL, NUTRICION_TIENDA as NUTRICION, existencias, tieneEquipacion, tieneMaterial, type Despensa, type IdNutricion, type Material } from '../entrenamiento/ridecoins';
+import { MATERIAL, NUTRICION_TIENDA as NUTRICION, existencias, tieneCorrer, tieneEquipacion, tieneMaterial, type Despensa, type IdNutricion, type Material } from '../entrenamiento/ridecoins';
 import { Ayuda } from './Ayuda';
 import { EQUIPACIONES_TIENDA, type EquipacionTienda } from '../recorrido/equipacionesTienda';
 import type { Avatar } from '../recorrido/avatar';
+import { ROPA_CORRER, atuendoDe, prendaCorrer, type PrendaCorrer } from '../recorrido/ropaCorrer';
 import { FisicaVirtual, equipoAvatar } from '../recorrido/fisica';
 import { Moneda } from './Moneda';
 
@@ -48,6 +49,7 @@ export function PantallaTienda({
   avatar,
   onMaterial,
   onEquipacion,
+  onCorrer,
   onRegalo,
 }: {
   saldo: number;
@@ -61,11 +63,14 @@ export function PantallaTienda({
   onMaterial: (m: Material) => void;
   /** Compra (si hace falta) y pone esa equipación. */
   onEquipacion: (e: EquipacionTienda) => void;
+  /** Compra (si hace falta) y pone esa ropa o esas zapatillas de correr. */
+  onCorrer: (p: PrendaCorrer) => void;
 }) {
   const puesto = (m: Material) =>
     (m.tipo === 'bici' && avatar.modelo === m.valor) ||
     (m.tipo === 'ruedas' && avatar.ruedas === m.valor) ||
     (m.tipo === 'casco' && avatar.cascoModelo === m.valor);
+  const atuendo = atuendoDe(avatar);
   return (
     <section className="panel tienda">
       <div className="cabecera-panel">
@@ -196,6 +201,48 @@ export function PantallaTienda({
               ) : (
                 <button className="boton-principal" disabled={saldo < e.precio} onClick={() => onEquipacion(e)}>
                   <Moneda /> {e.precio}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <h3>🏃 Para correr</h3>
+      <p className="detalle">
+        Ropa y zapatillas para cuando corres en la cinta. Solo cambian tu aspecto: corriendo vas siempre a la velocidad de tu
+        cinta, lleves lo que lleves. La camiseta, el pantalón corto y las zapatillas básicas son gratis; los colores de la ropa los
+        eliges en «Tu ciclista».
+      </p>
+      <div className="tienda-lista">
+        {ROPA_CORRER.filter((p) => p.precio > 0).map((p) => {
+          const tuya = tieneCorrer(despensa, p.id);
+          // (el tritraje es de una pieza: con él no se lleva el pantalón)
+          const lleva = atuendo[p.parte] === p.id && !(p.parte === 'abajo' && prendaCorrer(atuendo.arriba)?.diseno);
+          const c = p.colores ?? (p.zapatilla ? [p.zapatilla.color, p.zapatilla.suela] : null);
+          return (
+            <div key={p.id} className="tienda-producto">
+              {c ? (
+                <span className="tienda-emoji tienda-maillot" aria-hidden style={{ background: `linear-gradient(180deg, ${c[0]} 0 62%, ${c[1]} 62%)` }} />
+              ) : (
+                <span className="tienda-emoji" aria-hidden>
+                  {p.emoji}
+                </span>
+              )}
+              <div className="tienda-info">
+                <strong>{p.nombre}</strong>
+                <span className="detalle">{p.descripcion}</span>
+                {tuya && <span className="tienda-tengo">{lleva ? 'Lo llevas puesto' : 'Es tuyo'}</span>}
+              </div>
+              {tuya ? (
+                !lleva && (
+                  <button className="boton-secundario" onClick={() => onCorrer(p)}>
+                    Ponérmelo
+                  </button>
+                )
+              ) : (
+                <button className="boton-principal" disabled={saldo < p.precio} onClick={() => onCorrer(p)}>
+                  <Moneda /> {p.precio}
                 </button>
               )}
             </div>

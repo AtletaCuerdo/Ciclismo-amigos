@@ -111,6 +111,27 @@
             "cascoNuevo": {
               ".validate": "newData.val() === 'aeroRuta'"
             },
+            "atuendo": {
+              ".validate": "newData.hasChildren(['arriba', 'abajo', 'zapas', 'color', 'color2'])",
+              "arriba": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+              },
+              "abajo": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+              },
+              "zapas": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+              },
+              "color": {
+                ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/)"
+              },
+              "color2": {
+                ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/)"
+              },
+              "$otro": {
+                ".validate": false
+              }
+            },
             "$otro": {
               ".validate": false
             }

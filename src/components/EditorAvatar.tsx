@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Ayuda } from './Ayuda';
 import {
   CASCOS,
@@ -15,8 +15,9 @@ import {
   type Avatar,
   type Perfil,
 } from '../recorrido/avatar';
-import { materialPorId, tieneEquipacion, tieneMaterial, type TipoMaterial } from '../entrenamiento/ridecoins';
+import { materialPorId, tieneCorrer, tieneEquipacion, tieneMaterial, type TipoMaterial } from '../entrenamiento/ridecoins';
 import { EQUIPACIONES_TIENDA, equipacionTiendaPorId, ponerEquipacion } from '../recorrido/equipacionesTienda';
+import { ROPA_CORRER, atuendoDe, ponerCorrer, prendaCorrer, type PrendaCorrer } from '../recorrido/ropaCorrer';
 import { Moneda } from './Moneda';
 
 // La vista previa usa Three.js: se descarga solo al abrir el editor
@@ -34,6 +35,10 @@ interface Props {
   onComprarMaterial: (id: string, avatar: Partial<Avatar>) => void;
   /** Compra una equipación de la tienda y se la pone. */
   onComprarEquipacion: (id: string) => void;
+  /** Compra ropa o zapatillas de correr y se las pone. */
+  onComprarCorrer: (id: string) => void;
+  /** Está en modo correr: se abre por la ropa de correr. */
+  corre?: boolean;
   /** Con los gráficos nuevos se puede abrir el vestuario 3D (beluga, equipaciones dibujadas…). */
   graficosNuevos?: boolean;
   /** Nombre que se dibuja en la equipación (vestuario). */
@@ -85,8 +90,9 @@ function Opciones<T extends string>({
 }
 
 /** Personalización completa del ciclista, con vista previa 3D. */
-export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, saldo, onComprarMaterial, onComprarEquipacion, graficosNuevos, nombre }: Props) {
+export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, saldo, onComprarMaterial, onComprarEquipacion, onComprarCorrer, corre, graficosNuevos, nombre }: Props) {
   const { avatar } = perfil;
+  const avatarCorriendo = useMemo(() => ({ ...avatar, corre: true }), [avatar]);
   const cambiar = (parcial: Partial<Avatar>) => onCambiar({ ...perfil, avatar: { ...avatar, ...parcial } });
   const precio = (tipo: TipoMaterial) => (v: string) =>
     tieneMaterial(perfil.despensa, tipo, v) ? null : (materialPorId(`${tipo}:${v}`)?.precio ?? null);
@@ -127,9 +133,38 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
     return 'comprada' as const;
   };
 
+  // Ropa de correr (la del ciclista y la del corredor van por separado)
+  const [viendo, setViendo] = useState<'bici' | 'correr'>(corre ? 'correr' : 'bici');
+  const deCorrer = viendo === 'correr';
+  const atuendo = atuendoDe(avatar);
+  const traje = prendaCorrer(atuendo.arriba)?.diseno;
+  /** true: ya es suya; 'comprada': se acaba de comprar (y poner); false: no. */
+  const elegirCorrer = (id: string, s = saldo, d = perfil.despensa, comprar = onComprarCorrer) => {
+    const p = prendaCorrer(id);
+    if (!p) return false;
+    if (tieneCorrer(d, id)) return true;
+    if (s < p.precio) {
+      window.alert(`${p.nombre}: ${p.precio} RideCoins. Tienes ${s}: te faltan ${p.precio - s}. ¡A moverse!`);
+      return false;
+    }
+    if (!window.confirm(`¿Comprar ${p.nombre} por ${p.precio} RideCoins? Solo cambia tu aspecto, no tu velocidad. Te quedarán ${s - p.precio}.`)) return false;
+    comprar(id);
+    return 'comprada' as const;
+  };
+  const prendas = (parte: PrendaCorrer['parte']) => (
+    <Opciones
+      opciones={ROPA_CORRER.filter((p) => p.parte === parte).map((p) => ({ id: p.id, nombre: p.nombre, descripcion: p.descripcion }))}
+      valor={atuendo[parte]}
+      precio={(id) => (tieneCorrer(perfil.despensa, id) ? null : prendaCorrer(id)!.precio)}
+      onElegir={(id) => {
+        if (elegirCorrer(id) === true) cambiar(ponerCorrer(avatar, id));
+      }}
+    />
+  );
+
   // Vestuario de los gráficos nuevos (su código solo se descarga al abrirlo)
-  const ultimo = useRef({ perfil, saldo, onCambiar, onComprarMaterial, onComprarEquipacion });
-  ultimo.current = { perfil, saldo, onCambiar, onComprarMaterial, onComprarEquipacion };
+  const ultimo = useRef({ perfil, saldo, onCambiar, onComprarMaterial, onComprarEquipacion, onComprarCorrer });
+  ultimo.current = { perfil, saldo, onCambiar, onComprarMaterial, onComprarEquipacion, onComprarCorrer };
   const [vestuario, setVestuario] = useState<'no' | 'abriendo' | 'abierto'>('no');
   const quitarVestuario = useRef<(() => void) | null>(null);
   useEffect(() => () => quitarVestuario.current?.(), []);
@@ -145,8 +180,10 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
       quitarVestuario.current = abrir({
         avatar: ultimo.current.perfil.avatar,
         nombre: nombre ?? '',
+        pestana: deCorrer ? 'correr' : undefined,
         tienda: {
           precio: (grupo, id) => {
+            if (grupo === 'correr') return tieneCorrer(ultimo.current.perfil.despensa, id) ? null : (prendaCorrer(id)?.precio ?? null);
             if (grupo === 'equipacion') {
               const e = equipacionTiendaPorId(id);
               return e && !tieneEquipacion(ultimo.current.perfil.despensa, id) ? e.precio : null;
@@ -156,6 +193,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
           },
           elegir: (grupo, id) => {
             const { perfil: p, saldo: s, onComprarMaterial: comprar } = ultimo.current;
+            if (grupo === 'correr') return !!elegirCorrer(id, s, p.despensa, ultimo.current.onComprarCorrer);
             if (grupo === 'equipacion') return !!elegirEquipacion(id, s, p.despensa, ultimo.current.onComprarEquipacion);
             const m = material(grupo, id);
             if (!m || tieneMaterial(p.despensa, m.tipo, m.valor)) return true;
@@ -198,7 +236,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
       <div className="editor-avatar">
         <div className="columna-previa">
           <Suspense fallback={<div className="vista-previa-avatar cargando">Cargando…</div>}>
-            <VistaPreviaAvatar avatar={avatar} />
+            <VistaPreviaAvatar avatar={deCorrer ? avatarCorriendo : avatar} />
           </Suspense>
           {avatarRechazado && (
             <p className="aviso">
@@ -209,6 +247,14 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
         </div>
 
         <div className="controles-avatar">
+          <div className="selector-deporte" role="group" aria-label="Qué ropa quieres cambiar">
+            <button className={`boton-secundario ${deCorrer ? '' : 'activo'}`} aria-pressed={!deCorrer} onClick={() => setViendo('bici')}>
+              🚴 En bici
+            </button>
+            <button className={`boton-secundario ${deCorrer ? 'activo' : ''}`} aria-pressed={deCorrer} onClick={() => setViendo('correr')}>
+              🏃 Corriendo
+            </button>
+          </div>
           {graficosNuevos && (
             <div className="aviso-vestuario">
               <button className="boton-principal" onClick={() => void abrirVestuario()} disabled={vestuario !== 'no'}>
@@ -286,6 +332,39 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
           </>
           )}
 
+          {deCorrer && (
+            <>
+              <h3>Parte de arriba</h3>
+              {prendas('arriba')}
+              {traje ? (
+                <p className="detalle">El tritraje es de una pieza: lleva su propio pantalón y los colores del equipo.</p>
+              ) : (
+                <>
+                  <h3>Parte de abajo</h3>
+                  {prendas('abajo')}
+                  <h3>Colores</h3>
+                  <div className="rejilla-colores">
+                    <label>
+                      <input type="color" value={atuendo.color} onChange={(e) => cambiar({ atuendo: { ...atuendo, color: e.target.value } })} />
+                      Arriba
+                    </label>
+                    <label>
+                      <input type="color" value={atuendo.color2} onChange={(e) => cambiar({ atuendo: { ...atuendo, color2: e.target.value } })} />
+                      Abajo
+                    </label>
+                  </div>
+                </>
+              )}
+              <h3>Zapatillas</h3>
+              {prendas('zapas')}
+              <p className="detalle">
+                Las zapatillas y la ropa solo cambian tu aspecto: corriendo vas siempre a la velocidad de tu cinta.
+              </p>
+            </>
+          )}
+
+          {!deCorrer && (
+          <>
           <h3>Casco</h3>
           <Opciones
             opciones={CASCOS}
@@ -374,6 +453,9 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
             precio={precio('ruedas')}
             onElegir={(ruedas) => elegirMaterial('ruedas', ruedas, { ruedas })}
           />
+
+          </>
+          )}
 
           <h3>Datos para entrenar</h3>
           <div className="fila-peso">

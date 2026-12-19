@@ -5,6 +5,7 @@
  * resultado son bordes perfectos y sombras suaves de verdad (luz de estudio y luz ambiente que se cuela por los
  * huecos), algo imposible en el circuito. Al girar, se ve en tiempo real y al parar se vuelve a afinar.
  */
+import { ROPA_CORRER, atuendoDe, prendaCorrer, type PrendaCorrer } from '../recorrido/ropaCorrer';
 import * as THREE from 'three';
 import { NOMBRE_OGRO, PIEL_OGRO } from './ciclista/ogro';
 import { Ciclista3D } from './ciclista/ciclista3d';
@@ -23,8 +24,8 @@ const COLORES = ['#f4f4f2', '#141414', '#c3c8cf', '#d62828', '#e8662a', '#f2c80f
  * (null si ya es tuyo o no se vende); `elegir`: si se puede poner (puede preguntar si se compra); false = no se cambia.
  */
 export interface TiendaVestuario {
-  precio(grupo: 'modelo' | 'ruedas' | 'cascoModelo' | 'equipacion', id: string): number | null;
-  elegir(grupo: 'modelo' | 'ruedas' | 'cascoModelo' | 'equipacion', id: string): boolean;
+  precio(grupo: 'modelo' | 'ruedas' | 'cascoModelo' | 'equipacion' | 'correr', id: string): number | null;
+  elegir(grupo: 'modelo' | 'ruedas' | 'cascoModelo' | 'equipacion' | 'correr', id: string): boolean;
 }
 
 type Enfoque = { objetivo: THREE.Vector3; acimut: number; alto: number; lejos: number };
@@ -70,7 +71,13 @@ export class Vestuario {
   private enfoque: Enfoque = { objetivo: new THREE.Vector3(0, 0.85, 0), acimut: 0.75, alto: 0.16, lejos: 4.6 };
   private destino: Enfoque = { ...this.enfoque, objetivo: this.enfoque.objetivo.clone() };
   private panel: HTMLDivElement;
-  private pestana = 'deportista';
+  pestana = 'deportista';
+  /** Las pestañas de correr, delante (si se abre en modo correr). */
+  correrPrimero = false;
+  /** En «Correr» y «Zapatillas» el deportista está de pie, con su ropa de correr. */
+  private get deCorrer() {
+    return this.pestana === 'correr' || this.pestana === 'zapatillas';
+  }
   private previo: { tono: THREE.ToneMapping; exp: number; ratio: number } | null = null;
   private alCerrar: ((a: Avatar | null) => void) | null = null;
   private dedos = new Map<number, { x: number; y: number }>();
@@ -224,12 +231,13 @@ export class Vestuario {
 
   /** Monta (o cambia) el ciclista con el avatar elegido, con mallas finas y la equipación al doble de nitidez. */
   private vestir() {
+    const avatar: Avatar = { ...this.avatar, corre: this.deCorrer };
     if (!this.c) {
-      this.c = enDetalleBajo(() => new Ciclista3D(this.avatar), FINO);
+      this.c = enDetalleBajo(() => new Ciclista3D(avatar), FINO);
       this.c.ponerNombre(this.nombre, '');
       this.c.raiz.position.y = 0.05;
       this.escena.add(this.c.raiz);
-    } else enDetalleBajo(() => this.c!.cambiarAvatar(this.avatar), FINO);
+    } else enDetalleBajo(() => this.c!.cambiarAvatar(avatar), FINO);
     this.c.colocar(new THREE.Vector3(0, 0.05, 0), 1, 0, 0);
     this.c.pedalear(0, 0, 0);
     // Centrado sobre la plataforma
@@ -245,7 +253,7 @@ export class Vestuario {
     const h = this.humano();
     const e = equipacionPorId(this.avatar.equipacion);
     if (h) h.material.userData.uniformes.uFino.value = 1;
-    if (h && e) h.material.userData.uniformes.uDiseno.value = texturaEquipacion(e, this.nombre, 2);
+    if (h && e && !this.deCorrer) h.material.userData.uniformes.uDiseno.value = texturaEquipacion(e, this.nombre, 2);
     this.soltarDiseno(e?.id);
     this.diseno = e?.id;
     if (h) h.raiz.visible = this.pestana !== 'bici' && this.pestana !== 'ruedas';
@@ -273,6 +281,8 @@ export class Vestuario {
       casco: { objetivo: cabeza.clone().add(V(0, 0.07)), acimut: 0.8, alto: 0.14, lejos: 1.25 },
       bici: { objetivo: V(0, 0.52), acimut: 1.25, alto: 0.14, lejos: 3.6 },
       ruedas: { objetivo: V(0, 0.4), acimut: 0.95, alto: 0.1, lejos: 2.75 },
+      correr: { objetivo: V(0, 0.95), acimut: 0.6, alto: 0.12, lejos: 3.7 },
+      zapatillas: { objetivo: V(0.02, 0.16), acimut: 1.0, alto: 0.3, lejos: 1.35 },
     };
     this.destino = E[p] ?? E.deportista;
     if (directo) this.enfoque = { ...this.destino, objetivo: this.destino.objetivo.clone() };
@@ -402,6 +412,14 @@ export class Vestuario {
       `<div class="colores">${lista.map((c) => `<button class="color${c.toLowerCase() === actual.toLowerCase() ? ' si' : ''}" data-g="${campo}" data-v="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`;
     const grupos = { equipaciones: 'equipacion', bicis: 'modelo', ruedas: 'ruedas', cascos: 'cascoModelo' } as const;
     const cual = (l: keyof typeof TIENDA, id: string) => (this.tienda ? this.tienda.precio(grupos[l], id) : (TIENDA[l] as { id: string; precio: number }[]).find((x) => x.id === id)?.precio ?? 0);
+    const at = atuendoDe(a);
+    const correr = (parte: PrendaCorrer['parte']) =>
+      ROPA_CORRER.filter((p) => p.parte === parte)
+        .map((p) => {
+          const c = p.zapatilla ? [p.zapatilla.color, p.zapatilla.suela] : p.colores;
+          return ficha('correr', p.id, p.nombre, this.tienda ? this.tienda.precio('correr', p.id) : p.precio, at[parte] === p.id, c ? `<span class="muestra" style="background:linear-gradient(180deg,${c[0]} 62%,${c[1]} 62%)"></span>` : '');
+        })
+        .join('');
     const beluga = a.especie === 'beluga';
     const ogro = a.especie === 'ogro';
     const persona = !beluga && !ogro;
@@ -418,9 +436,20 @@ export class Vestuario {
         `<div class="fichas dos">${CASCOS.map((x) => ficha('cascoModelo', x.id, x.nombre, cual('cascos', x.id), a.cascoModelo === x.id)).join('')}</div><h3>Color</h3>${colores('casco', COLORES, a.casco)}`,
       bici: () =>
         `<div class="fichas dos">${MODELOS.map((x) => ficha('modelo', x.id, x.nombre, cual('bicis', x.id), a.modelo === x.id)).join('')}</div><h3>Marca</h3><div class="fichas dos">${MARCAS.map((x) => `<button class="ficha marca${a.marca === x.id ? ' si' : ''}" data-g="marca" data-v="${x.id}" aria-label="${x.nombre}"><b style='font:${x.fuente.replace(/[0-9]+px/, '17px')}${x.espacio ? `;letter-spacing:${x.espacio / 8}px` : ''}${x.raya ? ';border-bottom:2px solid' : ''}'>${x.texto}</b></button>`).join('')}</div><h3>Color principal</h3>${colores('bici', COLORES, a.bici)}<h3>Detalles</h3>${colores('bici2', COLORES, a.bici2)}`,
+      correr: () => {
+        const traje = prendaCorrer(at.arriba)?.diseno;
+        return `<h3>Arriba</h3><div class="fichas dos">${correr('arriba')}</div>${
+          traje
+            ? '<p class="nota">El tritraje es de una pieza: lleva su propio pantalón y los colores del equipo.</p>'
+            : `<h3>Color de arriba</h3>${colores('atuendo.color', COLORES, at.color)}<h3>Abajo</h3><div class="fichas dos">${correr('abajo')}</div><h3>Color de abajo</h3>${colores('atuendo.color2', COLORES, at.color2)}`
+        }<p class="nota">La ropa solo cambia tu aspecto: corriendo vas siempre a la velocidad de tu cinta.</p>`;
+      },
+      zapatillas: () => `<div class="fichas">${correr('zapas')}</div><p class="nota">Solo cambian tu aspecto: corriendo vas siempre a la velocidad de tu cinta.</p>`,
       ruedas: () => `<div class="fichas dos">${RUEDAS.map((x) => ficha('ruedas', x.id, x.nombre, cual('ruedas', x.id), a.ruedas === x.id)).join('')}</div>`,
     };
-    const T = [['deportista', 'Deportista'], ['equipacion', 'Equipación'], ['casco', 'Casco'], ['bici', 'Bici'], ['ruedas', 'Ruedas']].filter(([i]) => !(beluga && i === 'casco'));
+    const C = [['correr', '🏃 Ropa'], ['zapatillas', '🏃 Zapatillas']];
+    const B = [['deportista', 'Deportista'], ['equipacion', 'Equipación'], ['casco', 'Casco'], ['bici', 'Bici'], ['ruedas', 'Ruedas']].filter(([i]) => !(beluga && i === 'casco'));
+    const T = this.correrPrimero ? [...C, ...B] : [...B, ...C];
     const desplazado = this.panel.querySelector('.cuerpo')?.scrollTop ?? 0;
     this.panel.innerHTML = `<nav>${T.map(([i, n]) => `<button data-p="${i}" class="${i === this.pestana ? 'si' : ''}">${n}</button>`).join('')}</nav>
       <div class="cuerpo">${P[this.pestana]()}</div>
@@ -440,14 +469,22 @@ export class Vestuario {
       if (!b) return;
       if (b.dataset.x) return this.cerrar(b.dataset.x === 'si');
       if (b.dataset.p) {
+        const antes = this.deCorrer;
         this.pestana = b.dataset.p;
+        if (antes !== this.deCorrer) this.vestir(); // de la bici a correr, o al revés
         this.enfocar(this.pestana);
         return this.dibujarPanel();
       }
       const g = b.dataset.g as keyof Avatar;
       const v: string | boolean = g === 'barba' ? b.dataset.v === '1' : b.dataset.v!;
       if (this.tienda && (g === 'modelo' || g === 'ruedas' || g === 'cascoModelo' || g === 'equipacion') && v !== this.avatar[g] && !this.tienda.elegir(g, v as string)) return;
-      if (g === 'sexo' && v === 'beluga') this.avatar = { ...this.avatar, especie: 'beluga', ...pielDePersona(this.avatar) };
+      const gr = b.dataset.g!;
+      if (gr === 'correr' || gr.startsWith('atuendo.')) {
+        const p = prendaCorrer(b.dataset.v);
+        const at = atuendoDe(this.avatar);
+        if (p && at[p.parte] !== p.id && this.tienda && !this.tienda.elegir('correr', p.id)) return;
+        this.avatar = { ...this.avatar, atuendo: p ? { ...at, [p.parte]: p.id } : { ...at, [gr.slice(8)]: b.dataset.v! } };
+      } else if (g === 'sexo' && v === 'beluga') this.avatar = { ...this.avatar, especie: 'beluga', ...pielDePersona(this.avatar) };
       // Cherk: la piel verde se guarda en el avatar (los gráficos clásicos lo pintan con ella)
       else if (g === 'sexo' && v === 'ogro') this.avatar = { ...this.avatar, especie: 'ogro', sexo: 'hombre', piel: PIEL_OGRO };
       else this.avatar = { ...this.avatar, [g]: v, ...(g === 'sexo' ? { especie: undefined, ...pielDePersona(this.avatar) } : {}) };

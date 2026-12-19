@@ -19,6 +19,8 @@ import { EquipoCabeza, GLSL_RECORTE_PELO, medirCabeza, type MedidasCabeza } from
 import { cargadorGltf, rutaPublica } from './recursos';
 import { materialCuadro } from './bici';
 import { enDetalleBajo } from './sdf';
+import { atuendoDe, prendaCorrer } from './ropaCorrer';
+import { GLSL_ATUENDO, GLSL_ATUENDO_COMUN, colorearCorredor, uniformesAtuendo, vestirCorredor } from './ropaCorrer3d';
 import { SUELA_CORRER, geometriaZapatilla } from './zapatilla';
 import { BARRIGA, PIEL_OGRO, rasgosOgro } from './ogro';
 
@@ -288,13 +290,14 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
     uConGuantes: { value: 1 },
     uConDorsal: { value: 0 },
     uArcoiris: { value: 0 },
+    ...uniformesAtuendo(),
   };
   m.userData.uniformes = uniformes;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec3 vRestN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvRestN = normal;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec3 vRestN;\n#ifdef CAPA\nattribute vec3 aReposo;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CAPA\nvRest = aReposo;\n#else\nvRest = position;\n#endif\nvRestN = normal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -321,6 +324,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
           float i = floor( clamp( k, 0.0, 0.9999 ) * 5.0 );
           return i < 0.5 ? vec3( 0.014, 0.125, 0.552 ) : i < 1.5 ? vec3( 0.687, 0.019, 0.025 ) : i < 2.5 ? vec3( 0.007, 0.007, 0.007 ) : i < 3.5 ? vec3( 0.913, 0.552, 0.000 ) : vec3( 0.012, 0.323, 0.067 );
         }
+        ${GLSL_ATUENDO_COMUN}
         float cE( float x, float e, float w ) { return smoothstep( e - w, e + w, x ); }
         float bE( float x, float a, float b, float w ) { return cE( x, a, w ) * ( 1.0 - cE( x, b, w ) ); }
         float puntada( float s ) { return 0.55 + 0.45 * step( 0.4, fract( s * 260.0 ) ); }
@@ -473,6 +477,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
           col = mix( z, uCalcetin * pliegue, calcetin );
           zRug = mix( mix( 0.28, 0.8, suela ), 0.8, calcetin );
         }
+        ${GLSL_ATUENDO}
         // Dentro del casco: el acolchado interior (por las rejillas no se ve la cabeza)
         if ( uCascoActivo > 0.5 && seg >= 1 && seg <= 2 ) {
           vec3 dC = normalize( vRest - uCascoCentro );
@@ -516,7 +521,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         #endif`,
       );
   };
-  m.customProgramCacheKey = () => 'equipacion-ciclista-6';
+  m.customProgramCacheKey = () => 'equipacion-ciclista-7';
   return m;
 }
 
@@ -784,9 +789,11 @@ export class JineteHumano {
       uc.uConGuantes.value = 0;
     }
     this.materiales.push(this.matZapatillas);
+    const zapas = avatar.corre ? prendaCorrer(atuendoDe(avatar).zapas)!.zapatilla! : undefined;
+    if (avatar.corre) this.materiales.push(...vestirCorredor(cuerpo, this.material, () => materialEquipacion(p.materialBase[sexo]), p.materialBase[sexo].userData.medidas, avatar));
     for (const lado of ['l', 'r'] as const) {
-      const z = new THREE.Mesh(geometriaZapatilla(cuerpo, sexo, lado, avatar.corre), this.matZapatillas);
-      z.userData.lejos = enDetalleBajo(() => geometriaZapatilla(cuerpo, sexo, lado, avatar.corre));
+      const z = new THREE.Mesh(geometriaZapatilla(cuerpo, sexo, lado, zapas?.tipo), this.matZapatillas);
+      z.userData.lejos = enDetalleBajo(() => geometriaZapatilla(cuerpo, sexo, lado, zapas?.tipo));
       z.castShadow = true;
       const pie = hueso(lado === "l" ? 'foot_l' : 'foot_r');
       z.applyMatrix4(pie.matrixWorld.clone().invert());
@@ -837,7 +844,7 @@ export class JineteHumano {
       const dedo = local(H.ball_l);
       cuerpo.geometry.computeBoundingBox();
       const suelo = padre.worldToLocal(new THREE.Vector3(0, cuerpo.geometry.boundingBox!.min.y, 0).applyMatrix4(cuerpo.matrixWorld)).y;
-      const tobillo = pie.y - suelo + SUELA_CORRER * ESCALA;
+      const tobillo = pie.y - suelo + SUELA_CORRER[zapas!.tipo] * ESCALA;
       this.pieReposo = {
         angulo: Math.atan2(dedo.y - pie.y, dedo.x - pie.x),
         tobillo,
@@ -949,9 +956,16 @@ export class JineteHumano {
     (u.uDorsal.value as THREE.Texture | null)?.dispose();
     u.uDorsal.value = texturaDorsal(nombre, semilla);
     u.uConDorsal.value = 1;
+    this.nombreRopa = nombre ?? '';
+    if (this.avatarRopa?.corre) this.actualizarColores(this.avatarRopa);
   }
 
+  /** Nombre que va dibujado en el tritraje y último avatar aplicado. */
+  private nombreRopa = '';
+  private avatarRopa: Avatar | null = null;
+
   actualizarColores(a: Avatar) {
+    this.avatarRopa = a;
     const u = this.material.userData.uniformes;
     u.uMaillot.value.set(a.maillot);
     u.uFranja.value.set(a.franja);
@@ -971,6 +985,13 @@ export class JineteHumano {
       );
     this.equipo.actualizarColores({ casco: a.casco, acento: a.franja });
     this.matZapatillas.userData.uniformes.uPintura2.value.set(a.franja);
+    if (a.corre) {
+      // Corriendo: su ropa y los colores de sus zapatillas
+      colorearCorredor(u, a, this.nombreRopa);
+      const z = prendaCorrer(atuendoDe(a).zapas)!.zapatilla!;
+      this.matZapatillas.userData.uniformes.uPintura.value.set(z.suela);
+      this.matZapatillas.userData.uniformes.uPintura2.value.set(z.color);
+    }
   }
 
   /** Mano derecha hacia la cara, con los dedos cerrados sobre el gel. */

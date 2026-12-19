@@ -18,6 +18,7 @@ import { Nube, desactivarEspejo } from './cuenta/sincronizar';
 import { PantallaCuenta, type EstadoSync } from './components/PantallaCuenta';
 import { ControlesRodillo } from './components/ControlesRodillo';
 import { EditorAvatar } from './components/EditorAvatar';
+import { ponerCorrer, prendaCorrer } from './recorrido/ropaCorrer';
 import { EditorEntrenamientos } from './components/EditorEntrenamientos';
 import { Historial } from './components/Historial';
 import { Metrica, formatearTiempo } from './components/Metrica';
@@ -38,7 +39,9 @@ import {
   comprarMaterial,
   materialPorId,
   regalarMaterial,
+  comprarCorrer,
   comprarEquipacion,
+  tieneCorrer,
   tieneEquipacion,
   tieneMaterial,
   existencias,
@@ -2731,6 +2734,14 @@ export default function App() {
     const p = perfilRef.current;
     cambiarPerfil({ ...p, avatar: { ...p.avatar, ...ponerEquipacion(id) }, despensa: comprarEquipacion(p.despensa, id) });
   };
+  /** Ropa y zapatillas de correr: se compran (si hace falta) y se ponen. */
+  const comprarCorrerRef = useRef((_id: string) => {});
+  comprarCorrerRef.current = (id: string) => {
+    const prenda = prendaCorrer(id);
+    const p = perfilRef.current;
+    if (!prenda || (!tieneCorrer(p.despensa, id) && saldo < prenda.precio)) return;
+    cambiarPerfil({ ...p, avatar: { ...p.avatar, ...ponerCorrer(p.avatar, id) }, despensa: comprarCorrer(p.despensa, id) });
+  };
   // Lo que ya se llevaba antes de existir la tienda se regala (sin gastar RideCoins). Con cuenta,
   // después de sincronizar: antes, el perfil podía ser el de por defecto (navegador sin datos)
   useEffect(() => {
@@ -3176,6 +3187,8 @@ export default function App() {
           saldo={saldo}
           onComprarMaterial={(id, avatar) => comprarMaterialRef.current(id, avatar)}
           onComprarEquipacion={(id) => comprarEquipacionRef.current(id)}
+          onComprarCorrer={(id) => comprarCorrerRef.current(id)}
+          corre={corre}
           graficosNuevos={graficos === 'nuevos'}
           nombre={nombreVisible}
         />
@@ -3204,6 +3217,10 @@ export default function App() {
             }
             if (!window.confirm(`¿Comprar ${m.nombre} por ${m.precio} RideCoins? Te lo pones ya y es tuyo para siempre.`)) return;
             comprarMaterialRef.current(m.id, poner);
+          }}
+          onCorrer={(p) => {
+            if (!tieneCorrer(perfil.despensa, p.id) && !window.confirm(`¿Comprar ${p.nombre} por ${p.precio} RideCoins? Te lo pones ya y es tuyo para siempre.`)) return;
+            comprarCorrerRef.current(p.id);
           }}
           onEquipacion={(e) => {
             if (tieneEquipacion(perfil.despensa, e.id)) {

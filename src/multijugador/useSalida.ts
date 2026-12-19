@@ -35,7 +35,7 @@ async function escribirAvatar(fb: ModuloFirebase, ref: ReturnType<ModuloFirebase
   try {
     await fb.set(ref, avatar);
   } catch {
-    const { especie: _e, equipacion: _q, cascoNuevo: _c, ...clasico } = avatar;
+    const { especie: _e, equipacion: _q, cascoNuevo: _c, atuendo: _a, ...clasico } = avatar;
     try {
       await fb.set(ref, clasico);
     } catch {

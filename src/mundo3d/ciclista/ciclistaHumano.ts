@@ -20,6 +20,9 @@ import { cargadorGltf, rutaPublica } from './recursos';
 import { EMPAQUETADO, binario } from '../archivos';
 import { materialCuadro } from './bici';
 import { enDetalleBajo } from './sdf';
+import { atuendoDe, prendaCorrer } from '../../recorrido/ropaCorrer';
+import { GLSL_ATUENDO, GLSL_ATUENDO_COMUN, colorearCorredor, uniformesAtuendo, vestirCorredor } from '../../recorrido/ropaCorrer3d';
+import type { Avatar as AvatarWeb } from '../../recorrido/avatar';
 import { SUELA_CORRER, geometriaZapatilla } from './zapatilla';
 import { equipacionPorId, texturaEquipacion } from './equipaciones';
 import { BARRIGA, PIEL_OGRO, rasgosOgro } from './ogro';
@@ -292,6 +295,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
     uConGuantes: { value: 1 },
     uConDorsal: { value: 0 },
     uArcoiris: { value: 0 },
+    ...uniformesAtuendo(),
     // Taller 3D: equipación dibujada (ver equipaciones.ts)
     uDiseno: { value: null as THREE.Texture | null },
     uConDiseno: { value: 0 },
@@ -304,8 +308,8 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec3 vRestN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvRestN = normal;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec3 vRestN;\n#ifdef CAPA\nattribute vec3 aReposo;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CAPA\nvRest = aReposo;\n#else\nvRest = position;\n#endif\nvRestN = normal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -348,6 +352,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         }
         // Parámetro (0 a 1) a lo largo de un segmento concreto
         float tSeg( int i, vec3 p ) { vec3 ab = uSegB[ i ] - uSegA[ i ]; return clamp( dot( p - uSegA[ i ], ab ) / dot( ab, ab ), 0.0, 1.0 ); }
+        ${GLSL_ATUENDO_COMUN}
         float cE( float x, float e, float w ) { return smoothstep( e - w, e + w, x ); }
         float bE( float x, float a, float b, float w ) { return cE( x, a, w ) * ( 1.0 - cE( x, b, w ) ); }
         float puntada( float s ) { return 0.55 + 0.45 * step( 0.4, fract( s * 260.0 ) ); }
@@ -523,6 +528,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
           col = mix( z, uCalcetin * pliegue, calcetin );
           zRug = mix( mix( 0.28, 0.8, suela ), 0.8, calcetin );
         }
+        ${GLSL_ATUENDO}
         // Dentro del casco: el acolchado interior (por las rejillas no se ve la cabeza)
         if ( uCascoActivo > 0.5 && seg >= 1 && seg <= 2 ) {
           vec3 dC = normalize( vRest - uCascoCentro );
@@ -567,7 +573,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         #endif`,
       );
   };
-  m.customProgramCacheKey = () => 'equipacion-ciclista-8';
+  m.customProgramCacheKey = () => 'equipacion-ciclista-9';
   return m;
 }
 
@@ -846,9 +852,11 @@ export class JineteHumano {
       uc.uConGuantes.value = 0;
     }
     this.materiales.push(this.matZapatillas);
+    const zapas = avatar.corre ? prendaCorrer(atuendoDe(avatar).zapas)!.zapatilla! : undefined;
+    if (avatar.corre) this.materiales.push(...vestirCorredor(cuerpo, this.material, () => materialEquipacion(p.materialBase[sexo]), p.materialBase[sexo].userData.medidas, avatar as AvatarWeb));
     for (const lado of ['l', 'r'] as const) {
-      const z = new THREE.Mesh(geometriaZapatilla(cuerpo, sexo, lado, avatar.corre), this.matZapatillas);
-      z.userData.lejos = enDetalleBajo(() => geometriaZapatilla(cuerpo, sexo, lado, avatar.corre));
+      const z = new THREE.Mesh(geometriaZapatilla(cuerpo, sexo, lado, zapas?.tipo), this.matZapatillas);
+      z.userData.lejos = enDetalleBajo(() => geometriaZapatilla(cuerpo, sexo, lado, zapas?.tipo));
       z.castShadow = true;
       const pie = hueso(lado === "l" ? 'foot_l' : 'foot_r');
       z.applyMatrix4(pie.matrixWorld.clone().invert());
@@ -899,7 +907,7 @@ export class JineteHumano {
       const dedo = local(H.ball_l);
       cuerpo.geometry.computeBoundingBox();
       const suelo = padre.worldToLocal(new THREE.Vector3(0, cuerpo.geometry.boundingBox!.min.y, 0).applyMatrix4(cuerpo.matrixWorld)).y;
-      const tobillo = pie.y - suelo + SUELA_CORRER * ESCALA;
+      const tobillo = pie.y - suelo + SUELA_CORRER[zapas!.tipo] * ESCALA;
       this.pieReposo = {
         angulo: Math.atan2(dedo.y - pie.y, dedo.x - pie.x),
         tobillo,
@@ -1011,6 +1019,8 @@ export class JineteHumano {
     (u.uDorsal.value as THREE.Texture | null)?.dispose();
     u.uDorsal.value = texturaDorsal(nombre, semilla);
     u.uConDorsal.value = 1;
+    this.nombreRopa = nombre ?? '';
+    if (this.avatarRopa?.corre) this.actualizarColores(this.avatarRopa);
     this.nombreDiseno = nombre ?? '';
     if (this.avatarDiseno) this.actualizarColores(this.avatarDiseno);
   }
@@ -1019,7 +1029,12 @@ export class JineteHumano {
   private nombreDiseno = '';
   private avatarDiseno: Avatar | null = null;
 
+  /** Nombre que va dibujado en el tritraje y último avatar aplicado. */
+  private nombreRopa = '';
+  private avatarRopa: Avatar | null = null;
+
   actualizarColores(a: Avatar) {
+    this.avatarRopa = a;
     const u = this.material.userData.uniformes;
     u.uMaillot.value.set(a.maillot);
     u.uFranja.value.set(a.franja);
@@ -1050,6 +1065,13 @@ export class JineteHumano {
       u.uCulotte.value.set(e.culotte);
       this.equipo.actualizarColores({ casco: a.casco, acento: e.acento });
       this.matZapatillas.userData.uniformes.uPintura2.value.set(e.acento);
+    }
+    if (a.corre) {
+      // Corriendo: su ropa y los colores de sus zapatillas
+      colorearCorredor(u, a as AvatarWeb, this.nombreRopa);
+      const z = prendaCorrer(atuendoDe(a).zapas)!.zapatilla!;
+      this.matZapatillas.userData.uniformes.uPintura.value.set(z.suela);
+      this.matZapatillas.userData.uniformes.uPintura2.value.set(z.color);
     }
   }
 
