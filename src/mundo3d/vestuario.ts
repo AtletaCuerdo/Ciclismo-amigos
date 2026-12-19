@@ -72,12 +72,8 @@ export class Vestuario {
   private destino: Enfoque = { ...this.enfoque, objetivo: this.enfoque.objetivo.clone() };
   private panel: HTMLDivElement;
   pestana = 'deportista';
-  /** Las pestañas de correr, delante (si se abre en modo correr). */
-  correrPrimero = false;
-  /** En «Correr» y «Zapatillas» el deportista está de pie, con su ropa de correr. */
-  private get deCorrer() {
-    return this.pestana === 'correr' || this.pestana === 'zapatillas';
-  }
+  /** Modo correr: el deportista de pie y solo las pestañas de correr. En bici, solo las de bici. */
+  deCorrer = false;
   private previo: { tono: THREE.ToneMapping; exp: number; ratio: number } | null = null;
   private alCerrar: ((a: Avatar | null) => void) | null = null;
   private dedos = new Map<number, { x: number; y: number }>();
@@ -273,6 +269,7 @@ export class Vestuario {
   }
 
   private enfocar(p: string, directo = false) {
+    if (this.deCorrer && p === 'deportista') p = 'correr';
     const cabeza = this.humano()?.huesos?.Head?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0.3, 1.5, 0);
     const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
     const E: Record<string, Enfoque> = {
@@ -447,9 +444,9 @@ export class Vestuario {
       zapatillas: () => `<div class="fichas">${correr('zapas')}</div><p class="nota">Solo cambian tu aspecto: corriendo vas siempre a la velocidad de tu cinta.</p>`,
       ruedas: () => `<div class="fichas dos">${RUEDAS.map((x) => ficha('ruedas', x.id, x.nombre, cual('ruedas', x.id), a.ruedas === x.id)).join('')}</div>`,
     };
-    const C = [['correr', '🏃 Ropa'], ['zapatillas', '🏃 Zapatillas']];
+    const C = [['correr', 'Ropa'], ['zapatillas', 'Zapatillas'], ['deportista', 'Deportista']];
     const B = [['deportista', 'Deportista'], ['equipacion', 'Equipación'], ['casco', 'Casco'], ['bici', 'Bici'], ['ruedas', 'Ruedas']].filter(([i]) => !(beluga && i === 'casco'));
-    const T = this.correrPrimero ? [...C, ...B] : [...B, ...C];
+    const T = this.deCorrer ? C : B;
     const desplazado = this.panel.querySelector('.cuerpo')?.scrollTop ?? 0;
     this.panel.innerHTML = `<nav>${T.map(([i, n]) => `<button data-p="${i}" class="${i === this.pestana ? 'si' : ''}">${n}</button>`).join('')}</nav>
       <div class="cuerpo">${P[this.pestana]()}</div>
@@ -469,9 +466,7 @@ export class Vestuario {
       if (!b) return;
       if (b.dataset.x) return this.cerrar(b.dataset.x === 'si');
       if (b.dataset.p) {
-        const antes = this.deCorrer;
         this.pestana = b.dataset.p;
-        if (antes !== this.deCorrer) this.vestir(); // de la bici a correr, o al revés
         this.enfocar(this.pestana);
         return this.dibujarPanel();
       }

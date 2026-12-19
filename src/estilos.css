@@ -321,7 +321,11 @@ p {
 
 @media (max-width: 800px) {
   .inicio-cabecera {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tarjeta-ciclista > .vista-previa-avatar.pequena {
+    flex: 0 1 170px;
+    min-width: 0;
   }
 }
 
@@ -2791,12 +2795,31 @@ p {
   }
 }
 
-/* Cambios virtuales */
+
+/* Bici o Correr: el interruptor grande del inicio */
 .selector-deporte {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--panel);
+}
+.selector-deporte button {
+  min-height: 52px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.selector-deporte button.activo {
+  background: var(--degradado);
+  color: var(--texto-sobre-acento);
 }
 
 .cambios-virtuales {

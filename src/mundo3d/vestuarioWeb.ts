@@ -67,7 +67,7 @@ export function abrirVestuario(o: OpcionesVestuario): () => void {
       vestuario.tienda = o.tienda;
       if (o.pestana) {
         vestuario.pestana = o.pestana;
-        vestuario.correrPrimero = o.pestana === 'correr';
+        vestuario.deCorrer = o.pestana === 'correr';
       }
       await vestuario.abrir(
         deLaWeb(o.avatar),

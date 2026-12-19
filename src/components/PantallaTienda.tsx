@@ -212,7 +212,7 @@ export function PantallaTienda({
       <p className="detalle">
         Ropa y zapatillas para cuando corres en la cinta. Solo cambian tu aspecto: corriendo vas siempre a la velocidad de tu
         cinta, lleves lo que lleves. La camiseta, el pantalón corto y las zapatillas básicas son gratis; los colores de la ropa los
-        eliges en «Tu ciclista».
+        eliges en el inicio: pulsa «🏃 Correr» y luego «Personalizar».
       </p>
       <div className="tienda-lista">
         {ROPA_CORRER.filter((p) => p.precio > 0).map((p) => {

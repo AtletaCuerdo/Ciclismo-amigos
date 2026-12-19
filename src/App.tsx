@@ -2169,7 +2169,7 @@ export default function App() {
   const [modificando, setModificando] = useState<Entrenamiento | null>(null);
   const empezarEntreno = (e: Entrenamiento) => {
     if (corre) {
-      window.alert('Los entrenamientos guiados van por vatios y son para la bici. Para hacer uno, elige «🚴 Bici» en Dispositivos.');
+      window.alert('Los entrenamientos guiados van por vatios y son para la bici. Para hacer uno, elige «🚴 Bici» arriba, en el inicio.');
       return;
     }
     const tramos = desplegar(e.bloques);
@@ -2925,7 +2925,16 @@ export default function App() {
               ☁️ Recuperando tus datos de la nube…
             </p>
           )}
-          {verAsistente && numSesiones === 0 && !enRecorrido && (!usuario || sync.tipo === 'ok' || sync.tipo === 'error') && (
+          {/* El único sitio donde se elige deporte: dispositivos, ropa y vestuario lo siguen */}
+          <div className="selector-deporte" role="group" aria-label="¿Bici o correr?">
+            <button className={corre ? '' : 'activo'} aria-pressed={!corre} onClick={() => setDeporte('bici')}>
+              🚴 Bici
+            </button>
+            <button className={corre ? 'activo' : ''} aria-pressed={corre} onClick={() => setDeporte('correr')}>
+              🏃 Correr
+            </button>
+          </div>
+          {verAsistente && !corre && numSesiones === 0 && !enRecorrido && (!usuario || sync.tipo === 'ok' || sync.tipo === 'error') && (
             <AsistenteInicio
               conexiones={
                 <div className="rejilla-conexion">
@@ -2974,13 +2983,13 @@ export default function App() {
                 {enRecorrido ? (
                   <div className="vista-previa-avatar pequena" />
                 ) : (
-                  <VistaPreviaAvatar avatar={perfil.avatar} className="pequena" />
+                  <VistaPreviaAvatar avatar={avatarRecorrido} className="pequena" />
                 )}
               </Suspense>
               <div className="tarjeta-ciclista-datos">
-                <h2>Tu ciclista</h2>
+                <h2>{corre ? 'Tu corredor' : 'Tu ciclista'}</h2>
                 <p className="detalle">
-                  FTP {perfil.ftp} W · {perfil.pesoKg} kg
+                  {corre ? '' : `FTP ${perfil.ftp} W · `}{perfil.pesoKg} kg
                 </p>
                 <button className="boton-principal" onClick={() => setPantalla('avatar')}>
                   Personalizar
@@ -3025,16 +3034,17 @@ export default function App() {
                 {corre ? 'corres a la velocidad que marque tu cinta' : 'el rodillo se endurece con las subidas'}
               </span>
             </button>
-            <button className="accion accion-entrenos" onClick={() => setPantalla('entrenamientos')}>
+            {/* Los entrenos guiados van por vatios: solo en bici */}
+            {!corre && <button className="accion accion-entrenos" onClick={() => setPantalla('entrenamientos')}>
               <span className="accion-icono" aria-hidden>📈</span>
               <strong>Entrenamientos</strong>
               <span>Sesiones guiadas en modo ERG por categorías</span>
-            </button>
-            <button className="accion accion-crear" onClick={() => setPantalla('crear')}>
+            </button>}
+            {!corre && <button className="accion accion-crear" onClick={() => setPantalla('crear')}>
               <span className="accion-icono" aria-hidden>✏️</span>
               <strong>Crea tus entrenamientos</strong>
               <span>Diseña tus propias series</span>
-            </button>
+            </button>}
             <button className="accion accion-tienda" onClick={() => setPantalla('tienda')}>
               <span className="accion-icono" aria-hidden><Moneda /></span>
               <strong>Tienda · {saldo.toLocaleString('es-ES')} RideCoins</strong>
@@ -3076,14 +3086,6 @@ export default function App() {
                   Modo demostración (sin {corre ? 'cinta' : 'rodillo'})
                 </label>
               )}
-            </div>
-            <div className="selector-deporte" role="group" aria-label="Deporte">
-              <button className={`boton-secundario ${corre ? '' : 'activo'}`} aria-pressed={!corre} onClick={() => setDeporte('bici')}>
-                🚴 Bici
-              </button>
-              <button className={`boton-secundario ${corre ? 'activo' : ''}`} aria-pressed={corre} onClick={() => setDeporte('correr')}>
-                🏃 Correr en cinta
-              </button>
             </div>
             <div className="rejilla-conexion">
               {tarjetas.map(({ fuente, titulo, detalle }) => (

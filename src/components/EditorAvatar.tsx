@@ -37,7 +37,7 @@ interface Props {
   onComprarEquipacion: (id: string) => void;
   /** Compra ropa o zapatillas de correr y se las pone. */
   onComprarCorrer: (id: string) => void;
-  /** Está en modo correr: se abre por la ropa de correr. */
+  /** En modo correr se ve y se cambia la ropa de correr; en bici, la de bici. */
   corre?: boolean;
   /** Con los gráficos nuevos se puede abrir el vestuario 3D (beluga, equipaciones dibujadas…). */
   graficosNuevos?: boolean;
@@ -134,8 +134,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
   };
 
   // Ropa de correr (la del ciclista y la del corredor van por separado)
-  const [viendo, setViendo] = useState<'bici' | 'correr'>(corre ? 'correr' : 'bici');
-  const deCorrer = viendo === 'correr';
+  const deCorrer = !!corre; // (se elige en el inicio: Bici o Correr)
   const atuendo = atuendoDe(avatar);
   const traje = prendaCorrer(atuendo.arriba)?.diseno;
   /** true: ya es suya; 'comprada': se acaba de comprar (y poner); false: no. */
@@ -226,7 +225,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
         <button className="boton-volver" onClick={onVolver}>
           ← Inicio
         </button>
-        <h2>Tu ciclista</h2>
+        <h2>{deCorrer ? 'Tu corredor' : 'Tu ciclista'}</h2>
         <Ayuda clave="avatar" />
         <button className="boton-secundario" onClick={() => cambiar(alAzar())}>
           🎲 Al azar
@@ -247,14 +246,6 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
         </div>
 
         <div className="controles-avatar">
-          <div className="selector-deporte" role="group" aria-label="Qué ropa quieres cambiar">
-            <button className={`boton-secundario ${deCorrer ? '' : 'activo'}`} aria-pressed={!deCorrer} onClick={() => setViendo('bici')}>
-              🚴 En bici
-            </button>
-            <button className={`boton-secundario ${deCorrer ? 'activo' : ''}`} aria-pressed={deCorrer} onClick={() => setViendo('correr')}>
-              🏃 Corriendo
-            </button>
-          </div>
           {graficosNuevos && (
             <div className="aviso-vestuario">
               <button className="boton-principal" onClick={() => void abrirVestuario()} disabled={vestuario !== 'no'}>
