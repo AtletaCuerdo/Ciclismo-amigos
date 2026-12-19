@@ -298,8 +298,8 @@ export class Ciclista3D {
     const G = geometriaBici(this.avatar.modelo);
     this.geo = G;
 
-    this.bici = montarBici(this.avatar.modelo, this.avatar.ruedas, this.matBici);
-    {
+    if (!this.avatar.corre) this.bici = montarBici(this.avatar.modelo, this.avatar.ruedas, this.matBici);
+    if (this.bici) {
       // Taller 3D: piezas fijas unidas por material (muchos menos dibujos por bici)
       const b = this.bici;
       const moviles = [...b.ruedas, b.platos, b.bielaIzq, ...b.pedales, b.cadena.grupo];
@@ -308,7 +308,7 @@ export class Ciclista3D {
       fusionarEstaticas(b.platos, [], b.propias);
       fusionarEstaticas(b.bielaIzq, [], b.propias);
     }
-    c.add(this.bici.grupo);
+    if (this.bici) c.add(this.bici.grupo);
 
     // ---- Ciclista ----
     // Con los modelos humanos cargados se usa el ciclista realista; si no, el hecho por código
@@ -316,7 +316,7 @@ export class Ciclista3D {
     if (plantillas) {
       try {
         const postura = { cadera: G.cadera, agarre: G.agarre, codo: G.codo, cabra: G.cabra };
-        this.humano = this.avatar.especie === 'beluga' ? new JineteBeluga(this.avatar, postura, c) : new JineteHumano(
+        this.humano = this.avatar.especie === 'beluga' && !this.avatar.corre ? new JineteBeluga(this.avatar, postura, c) : new JineteHumano(
           plantillas,
           this.avatar,
           postura,
@@ -325,6 +325,7 @@ export class Ciclista3D {
         this.humano.actualizarColores(this.avatar);
         this.humano.ponerDorsal(this.dorsal, this.semillaDorsal);
         this.pedalear(0, 0, 0);
+        this.correr(0, 0);
         return;
       } catch (e) {
         console.warn('No se pudo montar el ciclista humano; se usa el sencillo', e);
@@ -337,6 +338,7 @@ export class Ciclista3D {
         })
         .catch((e) => console.warn('No se pudieron cargar los modelos del ciclista', e));
     }
+    if (this.avatar.corre) return; // corriendo no hay figura sencilla: aparece al cargar los modelos
     this.ciclistaSencillo(c, G);
     this.pedalear(0, 0, 0);
   }
@@ -468,6 +470,7 @@ export class Ciclista3D {
       cambiaBici ||
       avatar.ruedas !== a.ruedas ||
       avatar.especie !== a.especie ||
+      avatar.corre !== a.corre ||
       avatar.sexo !== a.sexo ||
       avatar.pelo !== a.pelo ||
       avatar.barba !== a.barba ||
@@ -494,12 +497,29 @@ export class Ciclista3D {
     else this.humano?.actualizarColores(avatar);
   }
 
+  private faseCarrera = Math.random();
+  private vCarrera = 0;
+  private cuesta = 0;
+  /** Corriendo: la cadencia sube con la velocidad (unos 110 pasos/min andando, 165-185 corriendo). */
+  private correr(velocidadMs: number, dt: number) {
+    if (!this.avatar.corre || !(this.humano instanceof JineteHumano)) return;
+    // Al arrancar y al parar, la zancada cambia poco a poco
+    this.vCarrera += (velocidadMs - this.vCarrera) * Math.min(1, dt * 4);
+    const v = this.vCarrera;
+    const corriendo = THREE.MathUtils.smoothstep(v, 1.7, 2.3);
+    const pasos = THREE.MathUtils.lerp(70 + 30 * v, 148 + 6.5 * v, corriendo);
+    const periodo = 120 / pasos;
+    if (v > 0.2) this.faseCarrera = (this.faseCarrera + dt / periodo) % 1;
+    this.humano.correr(this.faseCarrera, v, periodo, this.cuesta);
+  }
+
   /**
    * Avanza la animación.
    * @param velocidadMs velocidad en m/s (gira las ruedas)
    * @param cadenciaRpm cadencia (gira las bielas y mueve las piernas)
    */
   pedalear(velocidadMs: number, cadenciaRpm: number, dt: number) {
+    if (this.avatar.corre) return this.correr(velocidadMs, dt);
     const b = this.bici;
     if (!b) return;
     for (const r of b.ruedas) r.rotation.z -= (velocidadMs / RADIO_RUEDA) * dt;
@@ -597,8 +617,10 @@ export class Ciclista3D {
     }
     this.raiz.position.copy(posicion);
     this.raiz.rotation.y = Math.atan2(-direccionZ, direccionX);
-    this.inclinacion.rotation.z = Math.atan(pendientePct / 100);
-    this.inclinacion.rotation.x = inclinacionLateral;
+    // Corriendo, el cuerpo sigue vertical en las cuestas: solo se adaptan los pies
+    this.cuesta = pendientePct / 100;
+    this.inclinacion.rotation.z = this.avatar.corre ? 0 : Math.atan(this.cuesta);
+    this.inclinacion.rotation.x = this.avatar.corre ? inclinacionLateral * 0.4 : inclinacionLateral;
   }
 
   destruir() {

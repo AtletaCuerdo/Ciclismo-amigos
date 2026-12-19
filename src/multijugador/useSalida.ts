@@ -74,6 +74,8 @@ export interface Ciclista {
   suelto?: boolean;
   /** Nombre del entrenamiento que está haciendo (para unirse a él desde «Amigos rodando ahora»). */
   en?: string;
+  /** Corre en la cinta (se le ve corriendo, sin bici). */
+  corre?: boolean;
   t: number; // hora del servidor (ms)
 }
 
@@ -121,6 +123,7 @@ export interface MisDatos {
   suelto?: boolean;
   /** Nombre del entreno que hago (o nada en rodar libre). */
   en?: string | null;
+  corre?: boolean;
 }
 
 export interface Mensaje {
@@ -238,6 +241,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
       let mandarQuedada = true;
       // Y el nombre del entreno si aún no están pegadas las reglas de «su entreno»
       let mandarEntreno = true;
+      // Y que corre, si aún no está puesta su regla (los demás lo verían en bici)
+      let mandarCorre = true;
       // Construye mi nodo completo (RTDB no admite undefined: se omite)
       const miNodo = () => {
         const d = leerRef.current();
@@ -254,6 +259,7 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
         if (mandarQuedada && d.vp !== undefined) nodo.vp = Math.round(Math.max(0, Math.min(150, d.vp)) * 10) / 10;
         if (mandarQuedada && d.suelto) nodo.suelto = true;
         if (mandarEntreno && d.en) nodo.en = d.en.slice(0, 60);
+        if (mandarCorre && d.corre) nodo.corre = true;
         const nivel = leerMiNivel();
         if (mandarNivel && nivel) nodo.nivel = nivel;
         return nodo;
@@ -265,7 +271,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
             return;
           } catch (e) {
             // Primero sin el entreno, luego sin los datos de la quedada y luego sin el nivel (reglas antiguas)
-            if (mandarEntreno) mandarEntreno = false;
+            if (mandarCorre && leerRef.current().corre) mandarCorre = false;
+            else if (mandarEntreno) mandarEntreno = false;
             else if (mandarQuedada) mandarQuedada = false;
             else if (mandarNivel) mandarNivel = false;
             else throw e;

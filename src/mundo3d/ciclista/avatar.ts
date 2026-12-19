@@ -11,6 +11,8 @@ export type Peinado = 'calvo' | 'rapado' | 'corto' | 'largo' | 'monos';
 export type Casco = 'ruta' | 'aeroRuta' | 'aero' | 'clasico' | 'gorra';
 
 export interface Avatar {
+  /** Corre en la cinta: sin bici ni casco. No se guarda en el perfil, lo pone la app al dibujar. */
+  corre?: boolean;
   maillot: string; // colores en formato #rrggbb
   franja: string;
   culotte: string;

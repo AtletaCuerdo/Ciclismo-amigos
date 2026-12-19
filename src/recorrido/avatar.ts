@@ -20,6 +20,8 @@ export interface Avatar {
   especie?: 'beluga' | 'ogro';
   equipacion?: string;
   cascoNuevo?: 'aeroRuta';
+  /** Corre en la cinta: sin bici ni casco. No se guarda en el perfil, lo pone la app al dibujar. */
+  corre?: boolean;
   maillot: string; // colores en formato #rrggbb
   franja: string;
   culotte: string;

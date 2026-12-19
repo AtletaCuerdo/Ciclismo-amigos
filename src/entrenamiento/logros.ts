@@ -348,7 +348,8 @@ export type LogroCalculado = Logro & { conseguido: boolean; progreso?: [number, 
 
 /** Todos los logros, marcando los conseguidos y cuánto llevas de los que van por niveles. */
 export function calcularLogros(lista: EntrenoGuardado[]): LogroCalculado[] {
-  const d = datosDe(lista);
+  // Los logros son de bici (km, velocidades, desnivel…): las carreras en cinta no cuentan
+  const d = datosDe(lista.filter((g) => g.resumen.deporte !== 'correr'));
   return LOGROS.map(({ conseguido, progreso, ...l }) => ({ ...l, conseguido: conseguido(d), progreso: progreso?.(d) }));
 }
 

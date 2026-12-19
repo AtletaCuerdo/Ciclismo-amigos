@@ -3,7 +3,7 @@ import { borrarEntreno, cargarEntreno, listarEntrenos } from '../entrenamiento/a
 import { descargarTcx } from '../entrenamiento/tcx';
 import { descargarFit } from '../entrenamiento/fit';
 import { BotonStrava, textosStrava } from './Strava';
-import type { EntrenoGuardado } from '../entrenamiento/tipos';
+import { ritmo, type EntrenoGuardado } from '../entrenamiento/tipos';
 import { formatearTiempo } from './Metrica';
 import { EvolucionVatios } from './EvolucionVatios';
 import { DetalleSesion } from './DetalleSesion';
@@ -116,6 +116,7 @@ export function Historial({ version, onBorrado }: Props & { onBorrado?: () => vo
               <div className="historial-datos">
                 <span>{formatearTiempo(r.duracionS)}</span>
                 <span>{(r.distanciaM / 1000).toFixed(2)} km</span>
+                {r.deporte === 'correr' && <span>🏃 {ritmo(r.velocidadMedia)} /km</span>}
                 {r.potenciaMedia !== undefined && (
                   <span>
                     {Math.round(r.potenciaMedia)} W{r.potenciaEstimada ? ' (est.)' : ''}

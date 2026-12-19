@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { descargarTcx, puedeCompartir } from '../entrenamiento/tcx';
 import { compartirFit, descargarFit } from '../entrenamiento/fit';
-import { tituloRueda, type Entreno } from '../entrenamiento/tipos';
+import { ritmo, tituloRueda, type Entreno } from '../entrenamiento/tipos';
 import { Metrica, formatearTiempo } from './Metrica';
 import { BotonStrava, textosStrava } from './Strava';
 import { leerConexion, stravaDisponible } from '../strava/strava';
@@ -228,10 +228,20 @@ export function ResumenEntreno({
           <div className="metrica-fuente">&nbsp;</div>
         </div>
         <Metrica etiqueta="Distancia" valor={r.distanciaM / 1000} unidad="km" decimales={2} />
-        <Metrica etiqueta="Vatios medios" valor={r.potenciaMedia} unidad="W" estimada={r.potenciaEstimada} />
+        {r.deporte === 'correr' ? (
+          <div className="metrica">
+            <div className="metrica-etiqueta">Ritmo medio</div>
+            <div className="metrica-valor">
+              {ritmo(r.velocidadMedia)}
+              <span className="metrica-unidad">/km</span>
+            </div>
+          </div>
+        ) : (
+          <Metrica etiqueta="Vatios medios" valor={r.potenciaMedia} unidad="W" estimada={r.potenciaEstimada} />
+        )}
         <Metrica etiqueta="Vatios máx." valor={r.potenciaMax} unidad="W" estimada={r.potenciaEstimada} />
         <Metrica etiqueta="Velocidad media" valor={r.velocidadMedia} unidad="km/h" decimales={1} />
-        <Metrica etiqueta="Cadencia media" valor={r.cadenciaMedia} unidad="rpm" />
+        {r.deporte !== 'correr' && <Metrica etiqueta="Cadencia media" valor={r.cadenciaMedia} unidad="rpm" />}
         <Metrica etiqueta="Pulso medio" valor={r.pulsoMedio} unidad="ppm" />
         <Metrica etiqueta="Pulso máx." valor={r.pulsoMax} unidad="ppm" />
         <Metrica etiqueta="Trabajo" valor={r.kilojulios} unidad="kJ" />

@@ -12,6 +12,8 @@ export interface Muestra {
 }
 
 export interface Resumen {
+  /** Corriendo en la cinta (sin él: en bici). */
+  deporte?: 'correr';
   duracionS: number;
   distanciaM: number;
   desnivelM: number;
@@ -70,6 +72,13 @@ export interface Resumen {
   tss?: number;
   /** Huella del análisis de pulso (series principales y vatios por pulsación), para comparar con próximas sesiones. */
   fc?: { clave: string; ef: number };
+}
+
+/** Ritmo en min/km a partir de km/h («5:00»). Parado o casi: «--». */
+export function ritmo(kmh: number | undefined) {
+  if (!kmh || kmh < 1) return '--';
+  const s = Math.round(3600 / kmh);
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
 /** Título según el porcentaje del tiempo que se ha ido a rueda (para las risas del grupo). */

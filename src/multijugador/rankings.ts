@@ -24,7 +24,8 @@ export interface FilaRanking extends Totales {
 }
 
 export function calcularTotales(lista: EntrenoGuardado[]): Totales {
-  return lista.reduce<Totales>(
+  // La tabla es de bici: corriendo no se suma
+  return lista.filter((g) => g.resumen.deporte !== 'correr').reduce<Totales>(
     (a, g) => ({
       sesiones: a.sesiones + 1,
       segundos: a.segundos + g.resumen.duracionS,

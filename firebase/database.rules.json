@@ -45,6 +45,9 @@
             "en": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
             },
+            "corre": {
+              ".validate": "newData.isBoolean()"
+            },
             "$otro": {
               ".validate": false
             }

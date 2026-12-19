@@ -723,8 +723,8 @@ export function materialCuadro(pintura: string, pintura2: string, cuadro?: Retur
         }
         diffuseColor.rgb = zCol;`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = zRug;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = zMet;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = roughness > 0.8 ? roughness : zRug;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = roughness > 0.8 ? 0.0 : zMet;')
       .replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>

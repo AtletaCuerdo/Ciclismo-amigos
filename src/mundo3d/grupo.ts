@@ -54,9 +54,11 @@ export class Niveles {
   private finos: THREE.Object3D[] = []; // pelo, cejas, ojos
   private menudos: THREE.Object3D[] = [];
   private nivel = -1;
+  private corre = false;
   private static bicis = new Map<string, THREE.Mesh>();
 
   constructor(c: Ciclista3D, private piezas: THREE.Mesh[], a: Avatar) {
+    this.corre = !!a.corre;
     c.raiz.updateMatrixWorld(true);
     const enHueso = (o: THREE.Object3D) => {
       for (let p = o.parent; p; p = p.parent) if ((p as THREE.Bone).isBone) return true;
@@ -88,7 +90,7 @@ export class Niveles {
         const mat = m.material as THREE.MeshStandardMaterial;
         return (mat.userData?.uniformes?.uPintura?.value as THREE.Color | undefined) ?? mat.color;
       };
-      const clave = [a.especie === 'ogro' ? 'ogro' : a.sexo, a.cascoModelo, a.casco, a.franja].join('|');
+      const clave = [a.especie === 'ogro' ? 'ogro' : a.sexo, a.corre ? 'corre' : a.cascoModelo, a.casco, a.franja].join('|');
       const lista = [this.sueltas.filter((x) => !x.casco), this.sueltas];
       this.unidas = lista.map((l, i) => {
         const u = unirAccesorios(clave + i, l.map((x) => x.m), cuerpo, i ? 0.3 : 0.5, color);
@@ -159,7 +161,8 @@ export class Niveles {
     }
     for (const m of this.piezas) if (!this.rigidas.includes(m) && !this.sueltas.some((x) => x.m === m)) m.visible = n === 0;
     if (!unida) for (const m of this.piezas) m.visible = n === 0;
-    for (const o of this.finos) o.visible = n === 0 || (n === 1 && !this.menudos.includes(o));
+    // Corriendo no hay casco que tape la cabeza: el pelo se ve a cualquier distancia
+    for (const o of this.finos) o.visible = n === 0 || ((n === 1 || this.corre) && !this.menudos.includes(o));
     for (const o of this.radios) o.visible = !unida;
   }
 }

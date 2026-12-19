@@ -2792,6 +2792,13 @@ p {
 }
 
 /* Cambios virtuales */
+.selector-deporte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
 .cambios-virtuales {
   margin-top: 14px;
   display: grid;

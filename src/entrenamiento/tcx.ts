@@ -129,12 +129,12 @@ ${vatios !== undefined ? `<Extensions><ns3:LX><ns3:AvgWatts>${entero(vatios)}</n
 </Lap>`;
   });
 
-  const notas = `Entrenamiento en rodillo${r.potenciaEstimada ? ' (potencia estimada)' : ''} · RideCrew`;
+  const notas = `Entrenamiento en ${r.deporte === 'correr' ? 'cinta' : 'rodillo'}${r.potenciaEstimada ? ' (potencia estimada)' : ''} · RideCrew`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <Activities>
-<Activity Sport="Biking">
+<Activity Sport="${r.deporte === 'correr' ? 'Running' : 'Biking'}">
 <Id>${iso(e.inicio)}</Id>
 ${vueltas.join('\n')}
 <Notes>${notas}</Notes>

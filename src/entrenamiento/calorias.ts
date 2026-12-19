@@ -13,16 +13,20 @@ export interface DatosCalorias {
   pesoKg: number;
   edad?: number;
   sexo?: 'hombre' | 'mujer';
+  /** Corriendo: sin vatios, el gasto sale del peso y los metros. */
+  corre?: boolean;
 }
 
 /** Eficiencia bruta típica pedaleando: de cada 100 kcal que gasta el cuerpo, 22 mueven los pedales. */
 const EFICIENCIA = 0.22;
 const J_POR_KCAL = 4184;
+/** Corriendo se gasta alrededor de 1 kcal por kilo de peso y kilómetro, casi igual a cualquier ritmo. */
+const KCAL_KG_KM = 1.036;
 /** Con pulso en menos de este tanto de la sesión se calcula por vatios. */
 const MIN_CON_PULSO = 0.7;
 
 /** kcal por minuto según el pulso (Keytel 2005). */
-function kcalMinutoPulso(hr: number, d: Required<DatosCalorias>) {
+function kcalMinutoPulso(hr: number, d: Required<Omit<DatosCalorias, 'corre'>>) {
   const kj =
     d.sexo === 'hombre'
       ? -55.0969 + 0.6309 * hr + 0.1988 * d.pesoKg + 0.2017 * d.edad
@@ -44,7 +48,8 @@ export function kcalSesion(muestras: Muestra[], d: DatosCalorias) {
     const m = muestras[i];
     // Segundos que representa la muestra (las pausas no cuentan: como mucho 5 s)
     const dt = i === 0 ? 1 : Math.min(5, Math.max(0, (m.t - muestras[i - 1].t) / 1000));
-    if (porPulso && m.hr) kcal += (kcalMinutoPulso(m.hr, d as Required<DatosCalorias>) * dt) / 60;
+    if (porPulso && m.hr) kcal += (kcalMinutoPulso(m.hr, d as Required<Omit<DatosCalorias, 'corre'>>) * dt) / 60;
+    else if (d.corre) kcal += (d.pesoKg * KCAL_KG_KM * Math.max(0, m.d - (muestras[i - 1]?.d ?? 0))) / 1000;
     else kcal += (Math.max(0, m.p ?? 0) * dt) / EFICIENCIA / J_POR_KCAL;
   }
   return kcal;

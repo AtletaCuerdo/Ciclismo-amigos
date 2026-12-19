@@ -2,7 +2,7 @@ import { cargarGraficos, guardarGraficos, type Graficos } from './recorrido/graf
 import { Ayuda } from './components/Ayuda';
 import { equipacionTiendaPorId, ponerEquipacion } from './recorrido/equipacionesTienda';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
+import { CintaCorrer, Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
 import type { RangoPotencia } from './ble/parsers';
 import { bluetoothDisponible, type EventosSensor, type TipoLog } from './ble/SensorBle';
 import { AjustesSensorCsc } from './components/AjustesSensorCsc';
@@ -161,7 +161,10 @@ const VistaPreviaAvatar = lazy(() => import('./components/VistaPreviaAvatar'));
 // Tipos del estado
 // ---------------------------------------------------------------------------
 
-type Fuente = 'ftms' | 'pm' | 'csc' | 'hr';
+type Fuente = 'ftms' | 'pm' | 'csc' | 'hr' | 'cinta';
+/** En qué se rueda: bici en el rodillo o corriendo en la cinta (se recuerda en este aparato). */
+type Deporte = 'bici' | 'correr';
+const CLAVE_DEPORTE = 'rodillos.deporte';
 type NombreMetrica = 'potencia' | 'cadencia' | 'velocidad' | 'pulso';
 type Pantalla =
   | 'inicio'
@@ -256,7 +259,7 @@ export interface EntrenoActivo {
   inicioS: number;
 }
 
-const DATOS_VACIOS: Datos = { ftms: {}, pm: {}, csc: {}, hr: {} };
+const DATOS_VACIOS: Datos = { ftms: {}, pm: {}, csc: {}, hr: {}, cinta: {} };
 const CONEXION_INICIAL: InfoConexion = { estado: 'desconectado', error: null };
 /** Un dato con más de 3 s de antigüedad se considera perdido. */
 const FRESCURA_MS = 3000;
@@ -318,6 +321,7 @@ export default function App() {
     pm: CONEXION_INICIAL,
     csc: CONEXION_INICIAL,
     hr: CONEXION_INICIAL,
+    cinta: CONEXION_INICIAL,
   });
   const [log, setLog] = useState<EntradaLog[]>([]);
   const [rango, setRango] = useState<RangoPotencia | null>(null);
@@ -325,6 +329,12 @@ export default function App() {
   const [ahora, setAhora] = useState(() => Date.now());
   // Vatios simulados para probar sin rodillo (null = desactivado)
   const [demoVatios, setDemoVatios] = useState<number | null>(null);
+  const [demoKmh, setDemoKmh] = useState(10);
+  const [deporte, setDeporte] = useState<Deporte>(() => (leerLocal(CLAVE_DEPORTE) === 'correr' ? 'correr' : 'bici'));
+  useEffect(() => guardarLocal(CLAVE_DEPORTE, deporte), [deporte]);
+  const corre = deporte === 'correr';
+  const correRef = useRef(corre);
+  correRef.current = corre;
 
   // ---- Circuito elegido (se recuerda en el navegador) ----
   const [circuitoId, setCircuitoId] = useState(() => {
@@ -570,6 +580,7 @@ export default function App() {
       pm: new Potenciometro(eventos('pm'), (d) => actualizar('pm', d)),
       csc: new SensorCsc(eventos('csc'), (d) => actualizar('csc', d), () => ajustesRef.current.circunferencia),
       hr: new Pulsometro(eventos('hr'), (ppm) => actualizar('hr', { pulso: ppm })),
+      cinta: new CintaCorrer(eventos('cinta'), (d) => actualizar('cinta', { velocidad: d.velocidad, pulso: d.pulso })),
     };
   });
 
@@ -632,7 +643,8 @@ export default function App() {
   );
   const potenciaSensores = potReal.valor !== undefined ? potReal : { valor: potEstimada, fuente: 'Sensor velocidad' };
   // Modo demostración: vatios simulados cuando no hay ningún sensor de potencia
-  const usarDemo = demoVatios !== null && potenciaSensores.valor === undefined;
+  const velocidadCinta = fresco(datos.cinta.velocidad);
+  const usarDemo = demoVatios !== null && (corre ? velocidadCinta === undefined : potenciaSensores.valor === undefined);
   const potencia = usarDemo ? { valor: demoVatios ?? 0, fuente: 'Simulación' } : potenciaSensores;
   const esEstimada = !usarDemo && potReal.valor === undefined && potEstimada !== undefined;
 
@@ -655,13 +667,14 @@ export default function App() {
     usarDemo && cadenciaSensores.valor === undefined
       ? { valor: demoVatios! > 0 ? 85 : 0, fuente: 'Simulación' }
       : cadenciaSensores;
-  const velocidad = primero([
+  // Corriendo manda la cinta y nada más: ni pendiente, ni peso, ni geles, ni zapatillas cambian la velocidad
+  const velocidad = corre ? { valor: velocidadCinta ?? (usarDemo ? demoKmh : undefined), fuente: usarDemo ? 'Simulación' : 'Cinta' } : primero([
     ['Rodillo FTMS', fresco(datos.ftms.velocidad)],
     ['Sensor velocidad', velocidadCsc],
   ]);
   const pulso = primero([
     ['Pulsómetro', fresco(datos.hr.pulso)],
-    ['Rodillo FTMS', fresco(datos.ftms.pulso)],
+    corre ? ['Cinta', fresco(datos.cinta.pulso)] : ['Rodillo FTMS', fresco(datos.ftms.pulso)],
   ]);
 
   // Reloj para descartar datos viejos aunque no llegue nada nuevo
@@ -673,11 +686,11 @@ export default function App() {
   // ---- Grabación (1 muestra por segundo) ----
   const actualRef = useRef<ValoresActuales>({ potenciaEsEstimada: false });
   actualRef.current = {
-    potencia: potencia.valor,
-    cadencia: cadencia.valor,
+    potencia: corre ? undefined : potencia.valor,
+    cadencia: corre ? undefined : cadencia.valor,
     velocidad: velocidad.valor,
     pulso: pulso.valor,
-    potenciaEsEstimada: esEstimada,
+    potenciaEsEstimada: esEstimada && !corre,
   };
   // En el recorrido, la velocidad es la virtual (sale de los vatios y la pendiente)
   const leerActual = (): ValoresActuales =>
@@ -687,7 +700,7 @@ export default function App() {
     leerActual,
     () => pendienteRef.current,
     () => adelantoRef.current,
-    () => ({ pesoKg: perfil.pesoKg, edad: perfil.edad, sexo: perfil.sexo }),
+    () => ({ pesoKg: perfil.pesoKg, edad: perfil.edad, sexo: perfil.sexo, corre }),
     () => ({ ftp: perfil.ftp, objetivo: objetivoRef.current }),
   );
 
@@ -744,11 +757,13 @@ export default function App() {
       velocidad: pegadoRef.current ? pegadoRef.current.v * 3.6 : leerActual().velocidad,
       cadencia: actualRef.current.cadencia,
       distancia: enRecorridoRef.current ? posicionAhora() : distanciaRef.current,
-      juntos: enRecorridoRef.current ? juntosRef.current : null,
+      juntos: enRecorridoRef.current && !correRef.current ? juntosRef.current : null,
       exige: exigeRef.current,
       // Quedada: lo que iría yo solo (para saber quién tira) y si me he soltado del grupo
       vp: enRecorridoRef.current ? velVirtualRef.current : undefined,
-      suelto: sueltoQuedadaRef.current,
+      // Corriendo, siempre suelto: ni arrastro al grupo de bicis ni me arrastra
+      suelto: sueltoQuedadaRef.current || correRef.current,
+      corre: correRef.current,
       // Para que los amigos puedan unirse a mi entreno («🏋️ Su entreno»)
       en: enRecorridoRef.current ? (entrenoActivoRef.current?.entreno.nombre ?? null) : null,
     }),
@@ -818,18 +833,19 @@ export default function App() {
       const g = grabacionRef.current;
       const w = actualRef.current.potencia ?? 0;
       const cad = actualRef.current.cadencia ?? 0;
+      const kmh = actualRef.current.velocidad ?? 0;
       if (g.corriendo) {
         pausadoSoloRef.current = false;
         // Bajando se puede ir sin pedalear: solo cuenta si la bici casi se ha parado
         const bajando = (pendienteRef.current ?? 0) < -2;
-        const parado = w < 15 && cad < 10 && (!bajando || velVirtualRef.current < 5) && !pegadoRef.current;
+        const parado = correRef.current ? kmh < 0.5 : w < 15 && cad < 10 && (!bajando || velVirtualRef.current < 5) && !pegadoRef.current;
         quieto = parado ? quieto + 1 : 0;
         if (quieto >= 5) {
           quieto = 0;
           g.pausar();
           pausadoSoloRef.current = true;
         }
-      } else if (pausadoSoloRef.current && g.hayDatos && w > 40) {
+      } else if (pausadoSoloRef.current && g.hayDatos && (correRef.current ? kmh > 1 : w > 40)) {
         pausadoSoloRef.current = false;
         g.iniciar();
       }
@@ -989,7 +1005,7 @@ export default function App() {
         const yo = posicionAhora();
         const ahoraSrv = Date.now() + desfaseRef.current;
         const huecos = otrosRef.current
-          .filter((c) => (c.velocidad ?? 0) > 7)
+          .filter((c) => (c.velocidad ?? 0) > 7 && !c.corre)
           .map((c) => {
             const edad = Math.min(2, Math.max(0, (ahoraSrv - c.t) / 1000));
             const pos = (c.distancia ?? 0) + ((c.velocidad ?? 0) / 3.6) * edad;
@@ -1008,7 +1024,7 @@ export default function App() {
         ]);
       }
       // Quedada, todos juntos: vamos pegados, así que el rebufo no cuenta (tampoco para saber quién tira)
-      if (sinRebufoRef.current) objetivoRebufo = 0;
+      if (sinRebufoRef.current || correRef.current) objetivoRebufo = 0;
       // Suavizado: el rebufo entra y sale en ~1 s, sin parpadeos
       rebufoRef.current += (objetivoRebufo - rebufoRef.current) * Math.min(1, dt * 2);
       if (rebufoRef.current < 0.005) rebufoRef.current = 0;
@@ -1018,17 +1034,21 @@ export default function App() {
       const grado = pendienteRuta(distanciaRef.current);
       // La pendiente del recorrido alimenta el desnivel acumulado de la grabación
       pendienteRef.current = grado;
-      if (corriendoRef.current) f.actualizar(actualRef.current.potencia ?? 0, grado, dt);
+      // Corriendo: exactamente la velocidad de la cinta, también cuesta arriba
+      if (corriendoRef.current && correRef.current) f.v = (actualRef.current.velocidad ?? 0) / 3.6;
+      else if (corriendoRef.current) f.actualizar(actualRef.current.potencia ?? 0, grado, dt);
       else f.detener();
       // Nutrición en efecto: con los mismos vatios se avanza un poco más rápido (también cuenta en
       // la distancia y la velocidad media que se graban y se suben a Strava)
       const ef = efectoRef.current;
-      const mejora = ef && Date.now() < ef.hasta ? nutricionPorId(ef.id).mejora : 0;
+      const mejora = !correRef.current && ef && Date.now() < ef.hasta ? nutricionPorId(ef.id).mejora : 0;
       velVirtualRef.current = f.v * 3.6 * (1 + mejora);
       // Pegado a otro, los tramos cronometrados no cuentan (el tiempo sería el suyo)
-      const eventosCrono = cronoRef.current.actualizar(posicionAhora(), t, corriendoRef.current && !pegadoRef.current);
+      const eventosCrono = cronoRef.current.actualizar(posicionAhora(), t, corriendoRef.current && !pegadoRef.current && !correRef.current);
       if (eventosCrono.length) alEventosCronoRef.current(eventosCrono);
 
+      // Corriendo no se manda nada a ningún aparato
+      if (correRef.current) return;
       const rodillo = rodilloAnt.tieneControl ? rodilloAnt : sensores.ftms;
       if (!rodillo.tieneControl) {
         // Sin conexión (p. ej. el iPad se quedó colgado unos segundos y el rodillo se reconectó):
@@ -1145,7 +1165,7 @@ export default function App() {
   // pegados a él.
   const soltadoRef = useRef(false);
   useEffect(() => {
-    if (!enRecorrido || juntosCon || soltadoRef.current || !salida.miUid || salida.quedada) return;
+    if (!enRecorrido || corre || juntosCon || soltadoRef.current || !salida.miUid || salida.quedada) return;
     if (salida.ciclistas.some((c) => c.uid !== salida.miUid && c.juntos === salida.miUid)) setJuntosCon(salida.miUid);
   }, [enRecorrido, juntosCon, salida.ciclistas, salida.miUid]);
   useEffect(() => {
@@ -1154,8 +1174,8 @@ export default function App() {
     soltadoRef.current = false;
   }, [enRecorrido]);
   const miembrosJuntos =
-    juntosCon && salida.estado === 'dentro'
-      ? salida.ciclistas.filter((c) => (c.uid === salida.miUid ? true : c.juntos === juntosCon))
+    juntosCon && !corre && salida.estado === 'dentro'
+      ? salida.ciclistas.filter((c) => (c.uid === salida.miUid ? true : c.juntos === juntosCon && !c.corre))
       : [];
   // Sin el amigo que da nombre al grupo (se ha soltado o se ha ido) no hay grupo
   const grupoActivo = !!juntosCon && miembrosJuntos.some((c) => c.uid === juntosCon) && miembrosJuntos.length > 1;
@@ -1179,8 +1199,8 @@ export default function App() {
   const soyAnfitrion = !!quedada && quedada.anfitrion === salida.miUid;
   const [sueltoQuedada, setSueltoQuedada] = useState(false);
   sueltoQuedadaRef.current = enQuedada && sueltoQuedada;
-  const juntosQuedada = enQuedada && quedada!.modo === 'juntos' && !sueltoQuedada;
-  const miembrosQuedada = juntosQuedada ? presentes.filter((c) => c.uid === salida.miUid || !c.suelto) : [];
+  const juntosQuedada = enQuedada && quedada!.modo === 'juntos' && !sueltoQuedada && !corre;
+  const miembrosQuedada = juntosQuedada ? presentes.filter((c) => c.uid === salida.miUid || (!c.suelto && !c.corre)) : [];
   // Quién tira: el de más `vp` (todos lo calculan con los mismos datos publicados, así que coinciden)
   const liderQuedada =
     miembrosQuedada.length > 1
@@ -1294,7 +1314,7 @@ export default function App() {
     }
     if (t === vaVistoRef.current || !q.va) return;
     vaVistoRef.current = t;
-    if (q.anfitrion === salida.miUid || sueltoQuedada || q.va.c === circuitoId || !CIRCUITOS.some((c) => c.id === q.va!.c)) return;
+    if (q.anfitrion === salida.miUid || sueltoQuedada || corre || q.va.c === circuitoId || !CIRCUITOS.some((c) => c.id === q.va!.c)) return;
     esperoAnfitrionRef.current = { uid: q.anfitrion, hasta: Date.now() + 30000 };
     // Donde estará él ahora (con lo que ha avanzado desde que lo anunció)
     const pasado = Math.max(0, Math.min(10, (Date.now() - q.va.t) / 1000));
@@ -1330,7 +1350,7 @@ export default function App() {
       if (q.modo === 'juntos') {
         // Reagrupados: todos al punto que marcó el anfitrión (el de cabeza) y nadie suelto
         setSueltoQuedada(false);
-        if (q.s > 0) ponerEnPunto(q.s);
+        if (q.s > 0 && !corre) ponerEnPunto(q.s);
         if (antes.modo === 'libre' || q.s > 0) setAvisoQuedada(`🤝 ¡Reagrupados! Todos juntos otra vez (${q.nombre})`);
       } else setAvisoQuedada(`🏁 ¡Carrera libre! Lo ha soltado ${q.nombre}: cada uno con sus vatios y a rueda`);
     } else if (q.suministros !== antes.suministros)
@@ -1375,7 +1395,7 @@ export default function App() {
       uid: c.uid,
       nombre: c.nombre,
       nivel: typeof c.nivel === 'number' ? c.nivel : undefined,
-      avatar: salida.avatares[c.uid] ?? avatarPorDefecto(c.uid),
+      avatar: c.corre ? { ...(salida.avatares[c.uid] ?? avatarPorDefecto(c.uid)), corre: true } : (salida.avatares[c.uid] ?? avatarPorDefecto(c.uid)),
       distancia: c.distancia ?? 0,
       velocidad: c.velocidad ?? 0,
       // Sin cadencia (rodillo que no la mide, p. ej. Van Rysel D100) se anima a 85 rpm mientras dé vatios
@@ -1909,7 +1929,7 @@ export default function App() {
     setJuntosCon(modo === 'juntos' ? uid : null);
     // «Su entreno»: hago su mismo entreno, en el mismo punto y enganchado al suyo
     const amigo = conectados.ciclistas.find((c) => c.uid === uid);
-    setSiguiendo(modo === 'entreno' ? { uid, nombre: amigo?.nombre ?? 'tu amigo' } : null);
+    setSiguiendo(modo === 'entreno' && !corre ? { uid, nombre: amigo?.nombre ?? 'tu amigo' } : null);
   };
 
   // ---- Cambiar de circuito sobre la marcha (al cruzar la meta) ----
@@ -2145,6 +2165,10 @@ export default function App() {
   /** «✏️ Modificar antes de empezar»: entreno abierto en el editor rápido. */
   const [modificando, setModificando] = useState<Entrenamiento | null>(null);
   const empezarEntreno = (e: Entrenamiento) => {
+    if (corre) {
+      window.alert('Los entrenamientos guiados van por vatios y son para la bici. Para hacer uno, elige «🚴 Bici» en Dispositivos.');
+      return;
+    }
     const tramos = desplegar(e.bloques);
     trazaRef.current = [];
     mantenerPantallaEncendida();
@@ -2433,6 +2457,7 @@ export default function App() {
     borrarSesionEnCurso();
     if (entreno) {
       entreno.resumen.circuito = circuitoId;
+      if (corre) entreno.resumen.deporte = 'correr';
       if (cambiosCircuitoRef.current.length > 1) entreno.resumen.circuitos = cambiosCircuitoRef.current;
       const vueltas = muestrasDeCortes(entreno.muestras, cortesRef.current);
       if (vueltas.length) entreno.resumen.vueltas = vueltas;
@@ -2498,6 +2523,7 @@ export default function App() {
       entrenosCompletados: completados,
       segundosConAmigo,
       anteriores,
+      corre,
     });
     // Huella del análisis de pulso, para compararla con la próxima vez que se haga lo mismo
     const huella = analizarFc(entreno.muestras, entreno.resumen.bloques, anteriores)?.huella;
@@ -2598,7 +2624,10 @@ export default function App() {
   const sinHttps = typeof window !== 'undefined' && !window.isSecureContext;
   const hayErg = sensores.ftms.tieneControl || rodilloAnt.tieneControl;
 
-  const tarjetas: { fuente: Fuente; titulo: string; detalle: string }[] = [
+  const tarjetas: { fuente: Fuente; titulo: string; detalle: string }[] = corre ? [
+    { fuente: 'cinta', titulo: 'Cinta de correr', detalle: 'Cintas con Bluetooth FTMS (las que van con Zwift, Kinomap o MyWhoosh). Cierra antes la app de la cinta' },
+    { fuente: 'hr', titulo: 'Pulsómetro', detalle: 'Heart Rate · servicio 0x180D' },
+  ] : [
     { fuente: 'ftms', titulo: 'Rodillo inteligente', detalle: 'FTMS o Tacx FE-C (Flow, Vortex, Neo…)' },
     { fuente: 'pm', titulo: 'Potenciómetro', detalle: 'Pedales o bielas con potencia (Favero, Garmin…): dan vatios y cadencia' },
     // Los pedales con potenciómetro no salen aquí (no se anuncian como sensor de cadencia): van en «Potenciómetro»
@@ -2607,6 +2636,8 @@ export default function App() {
   ];
 
   const volver = () => setPantalla('inicio');
+  // Corriendo, el mismo personaje sin bici
+  const avatarRecorrido = useMemo(() => (corre ? { ...perfil.avatar, corre: true } : perfil.avatar), [perfil.avatar, corre]);
 
   // ---- RideCoins: saldo (lo ganado en el historial menos lo gastado), tienda y nutrición ----
   const [ganadas, setGanadas] = useState(0);
@@ -2976,11 +3007,11 @@ export default function App() {
           <div className="fila-ayuda-inicio">{!verAsistente && <Ayuda clave="inicio" />}</div>
           <section className="acciones-principales">
             <button className="accion accion-libre" onClick={rodarLibre}>
-              <span className="accion-icono" aria-hidden>🏞️</span>
-              <strong>Rodar libre</strong>
+              <span className="accion-icono" aria-hidden>{corre ? '🏃' : '🏞️'}</span>
+              <strong>{corre ? 'Correr libre' : 'Rodar libre'}</strong>
               <span>
-                {circuitoPorId(circuitoId).nombre}, {longitudDe(circuitoPorId(circuitoId)) / 1000} km: el rodillo se endurece
-                con las subidas
+                {circuitoPorId(circuitoId).nombre}, {longitudDe(circuitoPorId(circuitoId)) / 1000} km:{' '}
+                {corre ? 'corres a la velocidad que marque tu cinta' : 'el rodillo se endurece con las subidas'}
               </span>
             </button>
             <button className="accion accion-entrenos" onClick={() => setPantalla('entrenamientos')}>
@@ -3031,9 +3062,17 @@ export default function App() {
                     checked={demoVatios !== null}
                     onChange={(e) => setDemoVatios(e.target.checked ? 180 : null)}
                   />
-                  Modo demostración (sin rodillo)
+                  Modo demostración (sin {corre ? 'cinta' : 'rodillo'})
                 </label>
               )}
+            </div>
+            <div className="selector-deporte" role="group" aria-label="Deporte">
+              <button className={`boton-secundario ${corre ? '' : 'activo'}`} aria-pressed={!corre} onClick={() => setDeporte('bici')}>
+                🚴 Bici
+              </button>
+              <button className={`boton-secundario ${corre ? 'activo' : ''}`} aria-pressed={corre} onClick={() => setDeporte('correr')}>
+                🏃 Correr en cinta
+              </button>
             </div>
             <div className="rejilla-conexion">
               {tarjetas.map(({ fuente, titulo, detalle }) => (
@@ -3052,7 +3091,7 @@ export default function App() {
                 />
               ))}
             </div>
-            {usbDisponible() && (
+            {usbDisponible() && !corre && (
               <div className="rejilla-conexion">
                 <TarjetaConexion
                   titulo="Rodillo ANT+ (adaptador USB)"
@@ -3070,7 +3109,7 @@ export default function App() {
                 />
               </div>
             )}
-            <div className="cambios-virtuales">
+            {!corre && <div className="cambios-virtuales">
               <label className="casilla">
                 <input
                   type="checkbox"
@@ -3109,16 +3148,16 @@ export default function App() {
                   necesitan un rodillo inteligente que mida la cadencia; en los entrenamientos ERG no hacen nada.
                 </p>
               )}
-            </div>
+            </div>}
             <div className="rejilla-metricas compacta">
-              <Metrica
+              {!corre && <Metrica
                 etiqueta="Vatios"
                 valor={potencia.valor}
                 unidad="W"
                 fuente={potencia.valor !== undefined ? potencia.fuente : undefined}
                 estimada={esEstimada}
-              />
-              <Metrica etiqueta="Cadencia" valor={cadencia.valor} unidad="rpm" fuente={cadencia.fuente} />
+              />}
+              {!corre && <Metrica etiqueta="Cadencia" valor={cadencia.valor} unidad="rpm" fuente={cadencia.fuente} />}
               <Metrica etiqueta="Velocidad" valor={velocidad.valor} unidad="km/h" decimales={1} fuente={velocidad.fuente} />
               <Metrica etiqueta="Pulso" valor={pulso.valor} unidad="ppm" fuente={pulso.fuente} />
             </div>
@@ -3438,7 +3477,8 @@ export default function App() {
                   }
                 : null
             }
-            avatar={perfil.avatar}
+            avatar={avatarRecorrido}
+            corre={corre}
             calidad={calidad}
             graficos={graficos}
             leerYo={() => ({
@@ -3602,7 +3642,7 @@ export default function App() {
               onEnviarAudio: salida.enviarAudio,
             }}
             rodilloControlado={hayErg}
-            demo={usarDemo ? { vatios: demoVatios!, onCambiar: setDemoVatios } : null}
+            demo={usarDemo ? (corre ? { vatios: demoKmh, onCambiar: setDemoKmh } : { vatios: demoVatios!, onCambiar: setDemoVatios }) : null}
             sensores={{
               lista: tarjetas.map(({ fuente, titulo, detalle }) => ({
                 fuente,
@@ -3616,7 +3656,7 @@ export default function App() {
               onDesconectar: (f) => sensores[f as Fuente].desconectar(),
             }}
             marcha={
-              cambiosVirtuales
+              cambiosVirtuales && !corre
                 ? {
                     n: marcha,
                     total: MARCHAS.length,

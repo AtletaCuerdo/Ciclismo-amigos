@@ -240,7 +240,7 @@ export interface MonedasSesion {
 export function calcularMonedas(
   muestras: Muestra[],
   inicio: number,
-  datos: { ftp: number; entrenosCompletados: number; segundosConAmigo: number; anteriores: EntrenoGuardado[] },
+  datos: { ftp: number; entrenosCompletados: number; segundosConAmigo: number; anteriores: EntrenoGuardado[]; corre?: boolean },
 ): MonedasSesion {
   // Rodando: cada muestra (≈ 1 s) con pedaleo o con la bici en marcha
   let esfuerzo = 0;
@@ -253,7 +253,7 @@ export function calcularMonedas(
   }
   const detalle: [string, number][] = [];
   const base = Math.round(esfuerzo);
-  if (base) detalle.push([`${Math.round(segundos / 60)} min rodando`, base]);
+  if (base) detalle.push([`${Math.round(segundos / 60)} min ${datos.corre ? 'corriendo' : 'rodando'}`, base]);
   if (datos.segundosConAmigo > 0 && segundos > 0) {
     const extra = Math.round(esfuerzo * EXTRA_CON_AMIGO * Math.min(1, datos.segundosConAmigo / segundos));
     if (extra) detalle.push(['Rodando con amigos', extra]);
