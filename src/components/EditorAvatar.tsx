@@ -175,6 +175,22 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
       const tipos = { modelo: 'bici', ruedas: 'ruedas', cascoModelo: 'casco' } as const;
       const material = (grupo: string, id: string) =>
         grupo in tipos ? materialPorId(`${tipos[grupo as keyof typeof tipos]}:${id}`) : undefined;
+      const elegirDeTienda = (grupo: string, id: string): boolean => {
+        const { perfil: p, saldo: s, onComprarMaterial: comprar } = ultimo.current;
+        if (grupo === 'correr') return !!elegirCorrer(id, s, p.despensa, ultimo.current.onComprarCorrer);
+        if (grupo === 'equipacion') return !!elegirEquipacion(id, s, p.despensa, ultimo.current.onComprarEquipacion);
+        const m = material(grupo, id);
+        if (!m || tieneMaterial(p.despensa, m.tipo, m.valor)) return true;
+        if (s < m.precio) {
+          window.alert(`${m.nombre}: ${m.precio} RideCoins. Tienes ${s}: te faltan ${m.precio - s}. ¡A rodar!`);
+          return false;
+        }
+        if (!window.confirm(`¿Comprar ${m.nombre} por ${m.precio} RideCoins? (${m.efecto}). Te quedarán ${s - m.precio}.`)) return false;
+        comprar(m.id, {});
+        return true;
+      };
+      // Lo elegido aquí ya es suyo: el panel se redibuja antes de que la compra llegue al perfil (salía aún con candado)
+      const mias = new Set<string>();
       setVestuario('abierto');
       quitarVestuario.current = abrir({
         avatar: ultimo.current.perfil.avatar,
@@ -182,6 +198,7 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
         pestana: deCorrer ? 'correr' : undefined,
         tienda: {
           precio: (grupo, id) => {
+            if (mias.has(`${grupo}:${id}`)) return null;
             if (grupo === 'correr') return tieneCorrer(ultimo.current.perfil.despensa, id) ? null : (prendaCorrer(id)?.precio ?? null);
             if (grupo === 'equipacion') {
               const e = equipacionTiendaPorId(id);
@@ -191,18 +208,9 @@ export function EditorAvatar({ perfil, onCambiar, avatarRechazado, onVolver, sal
             return m && !tieneMaterial(ultimo.current.perfil.despensa, m.tipo, m.valor) ? m.precio : null;
           },
           elegir: (grupo, id) => {
-            const { perfil: p, saldo: s, onComprarMaterial: comprar } = ultimo.current;
-            if (grupo === 'correr') return !!elegirCorrer(id, s, p.despensa, ultimo.current.onComprarCorrer);
-            if (grupo === 'equipacion') return !!elegirEquipacion(id, s, p.despensa, ultimo.current.onComprarEquipacion);
-            const m = material(grupo, id);
-            if (!m || tieneMaterial(p.despensa, m.tipo, m.valor)) return true;
-            if (s < m.precio) {
-              window.alert(`${m.nombre}: ${m.precio} RideCoins. Tienes ${s}: te faltan ${m.precio - s}. ¡A rodar!`);
-              return false;
-            }
-            if (!window.confirm(`¿Comprar ${m.nombre} por ${m.precio} RideCoins? (${m.efecto}). Te quedarán ${s - m.precio}.`)) return false;
-            comprar(m.id, {});
-            return true;
+            const si = elegirDeTienda(grupo, id);
+            if (si) mias.add(`${grupo}:${id}`);
+            return si;
           },
         },
         // Con la equipación puesta, sus colores para los gráficos clásicos

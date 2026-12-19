@@ -450,7 +450,7 @@ export class Vestuario {
     const desplazado = this.panel.querySelector('.cuerpo')?.scrollTop ?? 0;
     this.panel.innerHTML = `<nav>${T.map(([i, n]) => `<button data-p="${i}" class="${i === this.pestana ? 'si' : ''}">${n}</button>`).join('')}</nav>
       <div class="cuerpo">${P[this.pestana]()}</div>
-      <footer><button data-x="no">Cancelar</button><button data-x="si" class="principal">Usar este ciclista</button></footer>`;
+      <footer><button data-x="no">Cancelar</button><button data-x="si" class="principal">Usar este ${this.deCorrer ? 'corredor' : 'ciclista'}</button></footer>`;
     this.panel.querySelector('.cuerpo')!.scrollTop = desplazado;
     // Miniatura de cada equipación: el tronco de su dibujo
     for (const s of this.panel.querySelectorAll<HTMLElement>('.mini')) {
