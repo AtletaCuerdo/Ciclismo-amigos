@@ -591,9 +591,9 @@ anfitrión escribe en la sala que deja `quedada.va` = { c, s, t } (`anunciarCamb
 (`traigoGrupoRef`: coge el mando de la sala nueva con el mismo modo y suministros, sin esperar); los demás (no sueltos) lo
 ven (`vaVistoRef`: lo que ya estaba al entrar no cuenta), van al mismo punto (`pasarACircuito`) y esperan 30 s sin coger el
 mando (`esperoAnfitrionRef`). El anfitrión puede girar en los cruces aunque vaya pegado. 3) «Su entreno» no se abandona hasta
-45 s sin datos del amigo (`nuloDesdeRef`): sobrevive al cambio de sala. 4) Intensidad: cualquiera que sigue el entreno la
-cambia para todos (`salas/{sala}/intensidad` = { v, para, uid, t }, `pedirIntensidad`/`escucharIntensidad`; el que marca el
-entreno la aplica y la publica). 5) «⏮ Bloque atrás» (`bloqueAtras`: al principio del tramo anterior; repetir una serie) y
+45 s sin datos del amigo (`nuloDesdeRef`): sobrevive al cambio de sala. 4) Intensidad: (19-12, a petición del usuario) cada uno
+lleva la suya; quien se une empieza al 100 % y sus + / − no tocan a nadie (antes se cambiaba para todos con
+`salas/{sala}/intensidad`; eso se quitó, la regla de Firebase sigue pero no se usa). 5) «⏮ Bloque atrás» (`bloqueAtras`: al principio del tramo anterior; repetir una serie) y
 «Saltar bloque»: solo quien marca el entreno (al que le sigue, aviso). 6) Las tres franjas del centro (quedada, «juntos», su
 entreno) son ahora una etiqueta pequeña arriba a la derecha (`.chip-grupo`: «👑 Ana · 🏋️ entreno de Ana» y ⚙️ con Soltarme,
 carrera libre, suministros y pasar el mando); el centro queda para el crono de subidas y metas volantes. En el móvil, abajo.

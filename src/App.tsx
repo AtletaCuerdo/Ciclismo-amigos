@@ -2325,7 +2325,8 @@ export default function App() {
       trazaRef.current = [];
       apuntarEnSesion(entreno);
       setEntrenoActivo({ entreno, tramos, total: duracionTotal(tramos), inicioS: inicio });
-      setIntensidad(e.int);
+      // Cada uno lleva su propia intensidad: al unirme empiezo al 100 % (la de él no me afecta)
+      setIntensidad(100);
       seguirDesdeRef.current = true;
       setAvisoQuedada(`🏋️ Entreno de ${siguiendo.nombre}: «${entreno.nombre}», a la vez y a tu FTP`);
       return;
@@ -2333,27 +2334,8 @@ export default function App() {
     seguirDesdeRef.current = true;
     // Mismo entreno: si nos hemos separado más de 2 s (pausa, bloque saltado…), me engancho otra vez
     if (Math.abs(ahora - a.inicioS - posL) > 2) setEntrenoActivo({ ...a, inicioS: Math.round(ahora - posL) });
-    if (intensidad !== e.int) setIntensidad(e.int);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siguiendo, enRecorrido, entrenoLider, grabacion.segundos, relojSeguir]);
-
-  // Alguien que hace mi entreno cambia la intensidad: se aplica a mí (y, al publicarla, a todos)
-  const intensidadVistaRef = useRef<number | null>(null);
-  useEffect(() => {
-    intensidadVistaRef.current = null;
-    if (!enRecorrido || salida.estado !== 'dentro') return;
-    return salida.escucharIntensidad((x) => {
-      const antes = intensidadVistaRef.current;
-      intensidadVistaRef.current = x?.t ?? 0;
-      // La que ya estaba al entrar no cuenta
-      if (antes === null || !x || x.t === antes || x.para !== salida.miUid || x.uid === salida.miUid) return;
-      if (!entrenoActivoRef.current) return;
-      setIntensidad(x.v);
-      const quien = salida.ciclistas.find((c) => c.uid === x.uid)?.nombre ?? 'Un compañero';
-      setAvisoQuedada(`💪 ${quien} ha puesto la intensidad al ${x.v} %`);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enRecorrido, salida.estado, salida.miUid]);
 
   // Publicar mi entreno en la sala (para que se unan a él): al cambiar algo y cada 30 s
   const publicadoRef = useRef<{ clave: string; pos: number; t: number } | null>(null);
@@ -3617,10 +3599,8 @@ export default function App() {
                     erg: hayErg,
                     intensidad,
                     onIntensidad: (delta: number) => {
-                      const v = Math.max(50, Math.min(150, intensidad + delta));
-                      // Con el entreno de un amigo: se la cambio a él (y así a todo el grupo)
-                      if (siguiendo) void salida.pedirIntensidad(siguiendo.uid, v);
-                      setIntensidad(v);
+                      // Solo para mí: aunque haga el entreno de un amigo, a él no le cambia
+                      setIntensidad(Math.max(50, Math.min(150, intensidad + delta)));
                     },
                     onBloqueAtras: bloqueAtras,
                     calentamientoS: finCalentamiento(entrenoActivo.tramos),

@@ -80,7 +80,7 @@ export interface Ciclista {
 /**
  * «Su entreno»: el entrenamiento que hace un ciclista, para que otro lo haga con él a la vez
  * (`salas/{sala}/entrenos/{uid}`). `pos` es el segundo del entreno en el que iba a la hora `t` (del
- * servidor); si `corre`, sigue avanzando. Cada uno va a su FTP, con la misma intensidad (`int`, %).
+ * servidor); si `corre`, sigue avanzando. Cada uno va a su FTP y con su propia intensidad (`int` es la del que lo publica).
  */
 export interface EntrenoPublicado {
   /** El entrenamiento en JSON (nombre, categoría, bloques…). */
@@ -515,35 +515,6 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     }
   };
 
-  /** Intensidad del entreno compartido: cualquiera del grupo la cambia para todos (la aplica `para`, el que lo marca). */
-  const pedirIntensidad = async (para: string, v: number) => {
-    const s = sesion.current;
-    if (!s) return false;
-    try {
-      await s.fb.set(s.fb.ref(s.fb.db, `salas/${s.sala}/intensidad`), {
-        v: Math.round(Math.max(50, Math.min(150, v))),
-        para: para.slice(0, 40),
-        uid: s.uid,
-        t: s.fb.serverTimestamp(),
-      });
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const escucharIntensidad = (cb: (x: { v: number; para: string; uid: string; t: number } | null) => void) => {
-    const s = sesion.current;
-    if (!s) return () => undefined;
-    return s.fb.onValue(
-      s.fb.ref(s.fb.db, `salas/${s.sala}/intensidad`),
-      (snap) => {
-        const v = snap.val();
-        cb(v && typeof v.v === 'number' && typeof v.para === 'string' ? { v: v.v, para: v.para, uid: String(v.uid), t: Number(v.t) || 0 } : null);
-      },
-      () => cb(null),
-    );
-  };
-
   /** ¿Hay algo publicado en `entrenos/{yo}`? (para no borrarlo una y otra vez) */
   const entrenoPublicado = useRef<string | null>(null);
 
@@ -729,8 +700,6 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     escucharEntreno,
     pasarMando,
     anunciarCambioCircuito,
-    pedirIntensidad,
-    escucharIntensidad,
     unirse,
     salir,
   };
