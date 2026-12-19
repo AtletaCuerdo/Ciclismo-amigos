@@ -2936,14 +2936,24 @@ export class EscenaRecorrido {
       polygonOffsetUnits: -2,
       side: THREE.DoubleSide,
     });
+    // Uno de cada dos, publicidad
+    const paquillo = new THREE.MeshStandardMaterial({
+      map: texturaTexto('Paquillo,\ntu cortador de jamón de confianza', '#5b1a14', '#fff3e0', 1024, 128),
+      roughness: 0.6,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      side: THREE.DoubleSide,
+    });
     const geo = new THREE.PlaneGeometry(6.4, 0.8);
     const punto: PuntoRuta = { pos: new THREE.Vector3(), dx: 0, dz: 0 };
     const o = this.ovalo!;
+    let n = 0;
     for (const centro of [0, L / 2]) {
       for (let s = centro - o.h + 20; s <= centro + o.h - 20; s += 22) {
         if ((CRUCES[CIRCUITO.id] ?? []).some((c) => Math.abs(c.km * 1000 - s) < 16)) continue;
         this.puntoEn(s, lado - 0.03, punto);
-        const m = new THREE.Mesh(geo, cartel);
+        const m = new THREE.Mesh(geo, n++ % 2 ? paquillo : cartel);
         m.position.copy(punto.pos).add(new THREE.Vector3(0, 0.42, 0));
         // De cara a la pista (hacia la izquierda de la marcha)
         m.rotation.y = Math.atan2(punto.dz, -punto.dx);
@@ -3073,6 +3083,22 @@ export class EscenaRecorrido {
     pancarta.rotation.y = Math.atan2(-this.tr.dz[i], this.tr.dx[i]) + Math.PI / 2;
     pancarta.castShadow = true;
     this.escena.add(pancarta);
+
+    // Vallas de publicidad a los dos lados, 25 m antes de la meta (de cara al que llega), delante del público
+    const anuncio = new THREE.MeshStandardMaterial({
+      map: texturaTexto('Paquillo,\ntu cortador de jamón de confianza', '#5b1a14', '#fff3e0', 1024, 256),
+      roughness: 0.6,
+    });
+    const kv = Math.round((LONGITUD_VUELTA_M - 25) / PASO_M) % this.tr.n;
+    for (const lado of [-1, 1]) {
+      const valla = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 0.08), [mat, mat, mat, mat, anuncio, anuncio]);
+      const vx = -this.tr.dz[kv];
+      const vz = this.tr.dx[kv];
+      valla.position.set(this.tr.x[kv] + vx * lado * 5, altitud(LONGITUD_VUELTA_M - 25) + 0.75, this.tr.z[kv] + vz * lado * 5);
+      valla.rotation.y = Math.atan2(-this.tr.dz[kv], this.tr.dx[kv]) + Math.PI / 2;
+      valla.castShadow = true;
+      this.escena.add(valla);
+    }
 
     // Carteles de kilómetro sobre un poste
     const matPoste = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.6 });

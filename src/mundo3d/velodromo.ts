@@ -253,11 +253,12 @@ function lienzo(w: number, h: number) {
 }
 
 /**
- * Publicidad de la valla: una tira de 48 m que se repite toda la vuelta (RideCrew, Tetuán, Beluga,
+ * Publicidad de la valla: una tira (6 m por panel) que se repite toda la vuelta (RideCrew, Tetuán, Beluga,
  * el nombre del velódromo y los anunciantes de anuncios.ts).
  */
 function texturaValla() {
-  const { c, g } = lienzo(4096, 128);
+  const paneles = 4 + ANUNCIOS.length;
+  const { c, g } = lienzo(512 * paneles, 128);
   const panel = (i: number, fondo: string, dibujar: (x: number) => void) => {
     g.fillStyle = fondo;
     g.fillRect(i * 512, 0, 512, 128);
@@ -294,7 +295,7 @@ function texturaValla() {
   t.anisotropy = 8;
   t.wrapS = THREE.RepeatWrapping;
   // (al revés en horizontal: desde la pista, la vuelta avanza hacia la izquierda)
-  t.repeat.set(-1 / 48, 1 / 1.15);
+  t.repeat.set(-1 / (6 * paneles), 1 / 1.15);
   return t;
 }
 
