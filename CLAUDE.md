@@ -694,6 +694,11 @@ nombre: el calendario y TriCoach lo reconocen), «↺ Dejarlo como estaba» y ca
   a partir de ~5 GB). Si hiciera falta más: plan Blaze (pago por uso, 1 $/GB de descarga) o repartir en varias bases de datos.
   Rechazos: Uso no dice qué ruta; para buscarlos, revisar las escrituras que pueden chocar (limpiezas del chat y de salidas
   programadas, señales de voz, `escribirAvatar`, `mandarEntreno`) o usar `firebase database:profile`.
+- **Tele: APARCADO el 19-12** (Jesús, Sony Bravia; su navegador no tiene Web Bluetooth, sale el aviso). Hoy: usar la tele
+  como pantalla (Chromecast «Enviar…» desde Chrome, AirPlay desde el iPad o HDMI del portátil). Idea aparcada: «modo
+  tele» (el móvil/iPad conecta el rodillo, graba y hace de mando; la tele, con la misma cuenta, solo dibuja el 3D con los
+  datos que le manda el móvil por Firebase cada segundo). Dudas: que el 3D vaya fluido en el procesador de la tele (antes,
+  prueba con el modo demostración en la tele) y ~1 s de retraso. Aparcado por lío frente al número de usuarios actual.
 - **TrainingPeaks: APARCADO el 09-12** (Jesús). Idea: botón «Conectar con TrainingPeaks» como el de Strava (OAuth, secreto en
   el Worker) para subir el .fit con bloques al calendario del deportista con un clic (su entrenador lo ve). Técnicamente igual
   que Strava (API de socios: subida asíncrona de archivos .FIT/.TCX/.PWX, permiso `file:write`; documentación en
