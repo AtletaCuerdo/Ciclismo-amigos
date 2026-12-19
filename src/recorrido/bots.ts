@@ -32,6 +32,107 @@ export interface Bot {
   cda?: number;
   /** Estrella invitada: sale por detrás y te adelanta como una bala; cada 10′ rodando, otra vez. */
   estrella?: { id: IdEstrella; quedaS: number };
+  /**
+   * Bot del anfitrión (lo puso el amigo con el que voy): su posición `s` y velocidad `v` (m/s) a la hora `t`
+   * del servidor, según lo último que publicó; aquí solo se dibuja, sin física propia.
+   */
+  remoto?: { s: number; v: number; t: number };
+  /** Bot del anfitrión: nombre y cartel tal como los ve él. */
+  nombreFijo?: string;
+  cartelFijo?: boolean;
+}
+
+/** Nombre que lleva el bot encima (vacío en los que van en grupo detrás del primero). */
+export function nombreBot(b: Bot) {
+  if (b.nombreFijo !== undefined) return b.nombreFijo;
+  return b.estrella
+    ? ESTRELLAS[b.estrella.id].nombre
+    : b.lider || b.acompana
+      ? ''
+      : b.triatlon
+        ? `🏊 ${b.vatios} W`
+        : b.grupo
+          ? `🚴 Grupeta ${b.vatios} W`
+          : `🤖 ${b.vatios} W`;
+}
+
+/** El último del grupo de triatlón lleva el cartel con la distancia. */
+export function cartelBot(b: Bot, todos: Bot[]) {
+  if (b.cartelFijo !== undefined) return b.cartelFijo;
+  return !!b.triatlon && !!b.lider && !todos.some((o) => o.lider === b.lider && (o.retraso ?? 0) > (b.retraso ?? 0));
+}
+
+/** Lo que publica el anfitrión de sus bots: la lista (cambia poco) y dónde va cada uno (cada 3 s). */
+export function fichaBotsAnfitrion(mios: Bot[], todos: Bot[]) {
+  return {
+    def: JSON.stringify(
+      mios.map((b) => ({ id: b.id, w: Math.round(b.vatios), n: nombreBot(b), k: cartelBot(b, todos) ? 1 : 0, c: b.carril ?? null, av: b.avatar })),
+    ),
+    pos: JSON.stringify(mios.map((b) => [Math.round(b.s * 10) / 10, Math.round(b.fisica.v * 100) / 100])),
+  };
+}
+
+/**
+ * Pone al día los bots del anfitrión con lo que ha publicado (`null`: ya no tiene ninguno). Devuelve
+ * la lista nueva de bots remotos (reutiliza los que ya estaban, para que no salten).
+ */
+export function botsDelAnfitrion(antes: Bot[], x: { def: string; pos: string; t: number } | null): Bot[] {
+  if (!x) return [];
+  let def: { id: string; w: number; n: string; k: number; c: number | null; av: Avatar }[];
+  let pos: [number, number][];
+  try {
+    def = JSON.parse(x.def);
+    pos = JSON.parse(x.pos);
+  } catch {
+    return antes;
+  }
+  if (!Array.isArray(def) || !Array.isArray(pos)) return antes;
+  const previos = new Map(antes.map((b) => [b.id, b]));
+  const lista: Bot[] = [];
+  def.forEach((d, i) => {
+    const p = pos[i];
+    if (!d || typeof d.id !== 'string' || !Array.isArray(p) || typeof p[0] !== 'number' || !d.av) return;
+    const id = `anfitrion-${d.id}`;
+    const remoto = { s: p[0], v: Number(p[1]) || 0, t: x.t };
+    const ya = previos.get(id);
+    if (ya) {
+      ya.remoto = remoto;
+      ya.vatios = d.w;
+      ya.nombreFijo = d.n;
+      ya.cartelFijo = !!d.k;
+      lista.push(ya);
+      return;
+    }
+    const fisica = new FisicaVirtual(83);
+    fisica.v = remoto.v;
+    lista.push({
+      id,
+      vatios: d.w,
+      avatar: d.av,
+      s: remoto.s,
+      fisica,
+      rebufo: 0,
+      carril: d.c ?? undefined,
+      remoto,
+      nombreFijo: typeof d.n === 'string' ? d.n.slice(0, 40) : '',
+      cartelFijo: !!d.k,
+    });
+  });
+  return lista;
+}
+
+/** Mueve los bots del anfitrión: a su velocidad y, poco a poco, hacia donde dice él que van. */
+export function moverBotsRemotos(bots: Bot[], dt: number, ahoraServidor: number) {
+  for (const b of bots) {
+    const r = b.remoto;
+    if (!r) continue;
+    const objetivo = r.s + r.v * Math.min(10, Math.max(0, (ahoraServidor - r.t) / 1000));
+    b.s += r.v * dt;
+    const d = objetivo - b.s;
+    // Muy lejos (acaba de salir, o el anfitrión se ha ido a otro sitio): directamente allí
+    b.s += Math.abs(d) > 40 ? d : d * Math.min(1, dt * 1.5);
+    b.fisica.v = r.v;
+  }
 }
 
 // ---------------------------------------------------------------------------

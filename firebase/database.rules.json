@@ -264,6 +264,24 @@
             }
           }
         },
+        "bots": {
+          "$uid": {
+            ".write": "auth != null && auth.provider !== 'anonymous' && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['def', 'pos', 't'])",
+            "def": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000"
+            },
+            "pos": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          }
+        },
         "entrenos": {
           "$uid": {
             ".write": "auth != null && auth.provider !== 'anonymous' && auth.uid === $uid",

@@ -444,6 +444,12 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     const miAvatarRef = s.fb.ref(s.fb.db, `salas/${s.sala}/avatares/${s.uid}`);
     const miEntrenoRef = s.fb.ref(s.fb.db, `salas/${s.sala}/entrenos/${s.uid}`);
     entrenoPublicado.current = null;
+    const misBotsRef = s.fb.ref(s.fb.db, `salas/${s.sala}/bots/${s.uid}`);
+    if (botsPublicados.current !== null) {
+      botsPublicados.current = null;
+      void s.fb.onDisconnect(misBotsRef).cancel().catch(() => undefined);
+      void s.fb.remove(misBotsRef).catch(() => undefined);
+    }
     void s.fb.onDisconnect(miEntrenoRef).cancel().catch(() => undefined);
     void s.fb.remove(miEntrenoRef).catch(() => undefined);
     try {
@@ -513,6 +519,52 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     } catch {
       return false;
     }
+  };
+
+  /** Lista de bots publicada en `bots/{yo}` (null: nada publicado). */
+  const botsPublicados = useRef<string | null>(null);
+
+  /**
+   * Bots del anfitrión: publica los míos (la lista solo cuando cambia; las posiciones siempre) para que los
+   * vean los que van conmigo, o los quita (null). Si las reglas aún no lo admiten, solo los veo yo.
+   */
+  const publicarBots = async (b: { def: string; pos: string } | null) => {
+    const s = sesion.current;
+    if (!s) return false;
+    const ref = s.fb.ref(s.fb.db, `salas/${s.sala}/bots/${s.uid}`);
+    try {
+      if (!b) {
+        if (botsPublicados.current !== null) {
+          botsPublicados.current = null;
+          await s.fb.remove(ref);
+        }
+        return true;
+      }
+      if (b.def.length > 20000 || b.pos.length > 4000) return false;
+      if (botsPublicados.current === b.def) await s.fb.update(ref, { pos: b.pos, t: s.fb.serverTimestamp() });
+      else {
+        await s.fb.onDisconnect(ref).remove();
+        await s.fb.set(ref, { def: b.def, pos: b.pos, t: s.fb.serverTimestamp() });
+        botsPublicados.current = b.def;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** Escucha los bots que publica `uid` en mi sala (null si no tiene). Devuelve cómo dejar de escuchar. */
+  const escucharBots = (uid: string, cb: (x: { def: string; pos: string; t: number } | null) => void) => {
+    const s = sesion.current;
+    if (!s) return () => undefined;
+    return s.fb.onValue(
+      s.fb.ref(s.fb.db, `salas/${s.sala}/bots/${uid}`),
+      (snap) => {
+        const v = snap.val();
+        cb(v && typeof v.def === 'string' && typeof v.pos === 'string' ? { def: v.def, pos: v.pos, t: Number(v.t) || 0 } : null);
+      },
+      () => cb(null),
+    );
   };
 
   /** ¿Hay algo publicado en `entrenos/{yo}`? (para no borrarlo una y otra vez) */
@@ -698,6 +750,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     cambiarQuedada,
     publicarEntreno,
     escucharEntreno,
+    publicarBots,
+    escucharBots,
     pasarMando,
     anunciarCambioCircuito,
     unirse,

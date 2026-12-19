@@ -593,7 +593,13 @@ ven (`vaVistoRef`: lo que ya estaba al entrar no cuenta), van al mismo punto (`p
 mando (`esperoAnfitrionRef`). El anfitrión puede girar en los cruces aunque vaya pegado. 3) «Su entreno» no se abandona hasta
 45 s sin datos del amigo (`nuloDesdeRef`): sobrevive al cambio de sala. 4) Intensidad: (19-12, a petición del usuario) cada uno
 lleva la suya; quien se une empieza al 100 % y sus + / − no tocan a nadie (antes se cambiaba para todos con
-`salas/{sala}/intensidad`; eso se quitó, la regla de Firebase sigue pero no se usa). 5) «⏮ Bloque atrás» (`bloqueAtras`: al principio del tramo anterior; repetir una serie) y
+`salas/{sala}/intensidad`; eso se quitó, la regla de Firebase sigue pero no se usa).
+Bots del anfitrión (19-12): quien va con alguien (`siguiendo`, `juntosCon` o la quedada «juntos» de otro: `jefeBotsUid` en App)
+ve los bots de él y no pone los suyos (se le quitan; el menú de bots lo explica) hasta soltarse o que el otro se vaya. Quien no va
+con nadie publica los suyos cada 3 s en `salas/{sala}/bots/{uid}` = { def (JSON con nombre, cartel, carril y avatar; solo al
+cambiar), pos (JSON [s, v] de cada uno), t } (`publicarBots`/`escucharBots`, `fichaBotsAnfitrion`/`botsDelAnfitrion`/
+`moverBotsRemotos` en bots.ts); los demás los mueven a su velocidad corrigiendo hacia lo publicado. Las grupetas compartidas
+(`grupetas`) siguen como estaban. Regla nueva `bots`. 5) «⏮ Bloque atrás» (`bloqueAtras`: al principio del tramo anterior; repetir una serie) y
 «Saltar bloque»: solo quien marca el entreno (al que le sigue, aviso). 6) Las tres franjas del centro (quedada, «juntos», su
 entreno) son ahora una etiqueta pequeña arriba a la derecha (`.chip-grupo`: «👑 Ana · 🏋️ entreno de Ana» y ⚙️ con Soltarme,
 carrera libre, suministros y pasar el mando); el centro queda para el crono de subidas y metas volantes. En el móvil, abajo.

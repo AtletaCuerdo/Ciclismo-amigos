@@ -113,6 +113,11 @@ import {
   crearEstrella,
   recolocarEstrellas,
   ESTRELLAS,
+  nombreBot,
+  cartelBot,
+  fichaBotsAnfitrion,
+  botsDelAnfitrion,
+  moverBotsRemotos,
   type IdEstrella,
   type Bot,
 } from './recorrido/bots';
@@ -968,9 +973,11 @@ export default function App() {
       if (botsRef.current.length) {
         // Las grupetas compartidas avanzan siempre (van a su ritmo aunque tú pares); las tuyas, solo si ruedas
         const compartidas = botsRef.current.filter((b) => b.sim || b.lider?.sim);
-        const mias = botsRef.current.filter((b) => !b.sim && !b.lider?.sim);
+        const mias = botsRef.current.filter((b) => !b.sim && !b.lider?.sim && !b.remoto);
         const ahoraSrv = Date.now() + desfaseRef.current;
         if (compartidas.length) avanzarBots(compartidas, dt, [], ahoraSrv);
+        // Los del anfitrión van donde dice él (aunque yo pare)
+        moverBotsRemotos(botsRef.current, dt, ahoraSrv);
         if (corriendoRef.current && mias.length) {
           // Pogačar y Sanders: cada 10 minutos rodando vuelven a salir por detrás para pasarte
           recolocarEstrellas(mias, posicionAhora(), f.v, dt);
@@ -1167,6 +1174,8 @@ export default function App() {
   const presentes = enRecorrido && salida.estado === 'dentro' ? salida.ciclistas : [];
   const hayOtros = presentes.some((c) => c.uid !== salida.miUid);
   const enQuedada = !!quedada && hayOtros;
+  const hayOtrosRef = useRef(false);
+  hayOtrosRef.current = hayOtros;
   const soyAnfitrion = !!quedada && quedada.anfitrion === salida.miUid;
   const [sueltoQuedada, setSueltoQuedada] = useState(false);
   sueltoQuedadaRef.current = enQuedada && sueltoQuedada;
@@ -2369,6 +2378,52 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enRecorrido, salida.estado, entrenoActivo, grabacion.segundos, grabacion.corriendo, intensidad, relojSeguir]);
 
+  // ---- 🤖 Bots del anfitrión ----
+  // Si voy con alguien (hago su entreno, «siempre juntos» o la quedada que lleva él), veo sus bots y no
+  // pongo los míos, hasta que me suelte o se vaya. Si no voy con nadie, publico los míos cada 3 s para
+  // que los vea quien vaya conmigo.
+  const jefeBotsUid = (() => {
+    if (!enRecorrido || salida.estado !== 'dentro') return null;
+    const yo = salida.miUid;
+    const c = siguiendo?.uid ?? juntosCon ?? (juntosQuedada && quedada && quedada.anfitrion !== yo ? quedada.anfitrion : null);
+    return c && c !== yo && presentes.some((p) => p.uid === c) ? c : null;
+  })();
+  const jefeBotsNombre = jefeBotsUid ? (presentes.find((p) => p.uid === jefeBotsUid)?.nombre ?? 'tu amigo') : null;
+  useEffect(() => {
+    if (!jefeBotsUid) return;
+    // Mis bots fuera (las grupetas compartidas de la sala se quedan) y, en su lugar, los suyos
+    botsRef.current = botsRef.current.filter((b) => b.sim || b.lider?.sim);
+    setVersionBots((v) => v + 1);
+    const dejar = salida.escucharBots(jefeBotsUid, (x) => {
+      const remotos = botsDelAnfitrion(
+        botsRef.current.filter((b) => b.remoto),
+        x,
+      );
+      botsRef.current = [...botsRef.current.filter((b) => !b.remoto), ...remotos];
+      setVersionBots((v) => v + 1);
+    });
+    return () => {
+      dejar();
+      botsRef.current = botsRef.current.filter((b) => !b.remoto);
+      setVersionBots((v) => v + 1);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jefeBotsUid, circuitoId]);
+  useEffect(() => {
+    if (!enRecorrido || salida.estado !== 'dentro' || jefeBotsUid) {
+      void salida.publicarBots(null);
+      return;
+    }
+    const publicar = () => {
+      const mios = botsRef.current.filter((b) => !b.sim && !b.lider?.sim && !b.remoto);
+      void salida.publicarBots(mios.length && hayOtrosRef.current ? fichaBotsAnfitrion(mios, botsRef.current) : null);
+    };
+    publicar();
+    const id = setInterval(publicar, 3000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enRecorrido, salida.estado, jefeBotsUid, circuitoId]);
+
   /** Guarda la sesión y vuelve al inicio con el resumen. */
   const terminar = async (escena: EscenaFinal | null = null) => {
     const activo = entrenoActivo;
@@ -3406,17 +3461,9 @@ export default function App() {
               ...otrosCiclistas,
               ...botsRef.current.map((b) => ({
                 uid: b.id,
-                nombre: b.estrella
-                  ? ESTRELLAS[b.estrella.id].nombre
-                  : b.lider || b.acompana
-                    ? ''
-                    : b.triatlon
-                      ? `🏊 ${b.vatios} W`
-                      : b.grupo
-                        ? `🚴 Grupeta ${b.vatios} W`
-                        : `🤖 ${b.vatios} W`,
+                nombre: nombreBot(b),
                 // El último del grupo de triatlón lleva el cartel con la distancia
-                cartelDistancia: !!b.triatlon && !!b.lider && !botsRef.current.some((o) => o.lider === b.lider && (o.retraso ?? 0) > (b.retraso ?? 0)),
+                cartelDistancia: cartelBot(b, botsRef.current),
                 carril: b.carril,
                 avatar: b.avatar,
                 distancia: b.s,
@@ -3431,7 +3478,7 @@ export default function App() {
               // Cada grupeta aparece una vez (por su líder), con su id de grupo
               lista: [
                 ...botsRef.current
-                  .filter((b) => !b.lider && !b.acompana)
+                  .filter((b) => !b.lider && !b.acompana && !b.remoto)
                   .map((b) => ({
                     id: b.grupo ?? b.id,
                     vatios: b.vatios,
@@ -3463,6 +3510,7 @@ export default function App() {
                 puesta: botsRef.current.some((b) => b.estrella?.id === id),
               })),
               onEstrella: alternarEstrella,
+              bloqueados: jefeBotsNombre,
             }}
             segmentos={{
               activos: tramosActivos,

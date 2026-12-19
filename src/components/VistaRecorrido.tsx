@@ -114,6 +114,8 @@ interface Props {
     /** Pogačar y Sanders: un toque los pone y otro los quita. */
     estrellas: { id: 'pogacar' | 'sanders'; boton: string; puesta: boolean }[];
     onEstrella: (id: 'pogacar' | 'sanders') => void;
+    /** Voy con alguien (su entreno, «siempre juntos» o su quedada): los bots los pone él (su nombre). */
+    bloqueados?: string | null;
   };
   /** Fantasma de mi mejor vuelta (botón para activarlo). */
   fantasma: {
@@ -925,7 +927,21 @@ export default function VistaRecorrido({
             >
               🤖 Bots{bots.lista.length ? ` (${bots.lista.length})` : ''}
             </button>
-            {menuBots && (
+            {menuBots && bots.bloqueados && (
+              <div className="hud menu-bots">
+                <div className="menu-bots-cabecera">
+                  <strong>🤖 Los bots los pone {bots.bloqueados}</strong>
+                  <button className="chat-cerrar" onClick={() => setMenuBots(false)} aria-label="Cerrar el menú de bots">
+                    ✕
+                  </button>
+                </div>
+                <small>
+                  Mientras vas con {bots.bloqueados}, ves sus bots (Pogačar, Sanders, grupetas…) y no puedes poner los tuyos. Cuando te
+                  sueltes o se vaya, vuelves a poder.
+                </small>
+              </div>
+            )}
+            {menuBots && !bots.bloqueados && (
               <div className="hud menu-bots">
                 <div className="menu-bots-cabecera">
                   <strong>🤝 Acompañantes a tu ritmo (3 ciclistas)</strong>
