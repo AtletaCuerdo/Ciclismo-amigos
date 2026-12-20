@@ -1561,7 +1561,7 @@ export default function App() {
         // Sin sesiones se publica 0 (p. ej. quien borra su única sesión de prueba), pero solo con la
         // nube ya sincronizada: un navegador que perdió lo guardado no debe dejar su ranking a cero
         if (cancelado || !usuario || cuentaDuena() !== usuario.uid) return;
-        if (t.sesiones > 0 || sync.tipo === 'ok') return publicarTotales(nombreVisible, t);
+        if (t.sesiones > 0 || t.correr > 0 || sync.tipo === 'ok') return publicarTotales(nombreVisible, t);
       })
       .catch(() => undefined); // sin conexión o sin las reglas nuevas: se intenta la próxima vez
     return () => {

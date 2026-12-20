@@ -453,6 +453,9 @@
         "rueda": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000000"
         },
+        "correr": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000000"
+        },
         "t": {
           ".validate": "newData.isNumber() && newData.val() <= now"
         },

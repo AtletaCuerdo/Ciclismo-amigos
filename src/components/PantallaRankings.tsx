@@ -1,5 +1,5 @@
 /**
- * 🏆 Rankings del grupo: totales de siempre (km, horas, desnivel, sesiones y tiempo a rueda)
+ * 🏆 Rankings del grupo: totales de siempre (km en bici y corriendo, horas, desnivel, sesiones y tiempo a rueda)
  * y el récord de cada segmento del circuito.
  */
 import { useEffect, useState } from 'react';
@@ -10,10 +10,15 @@ import { segmentosDe, textoTiempo } from '../recorrido/segmentos';
 import { CIRCUITOS, circuitoPorId } from '../recorrido/circuitos';
 import { CIRCUITO_ID } from '../recorrido/perfil';
 
-type Clave = 'metros' | 'segundos' | 'desnivel' | 'sesiones' | 'rueda';
+type Clave = 'metros' | 'segundos' | 'desnivel' | 'sesiones' | 'rueda' | 'correr';
+
+const km = (m: number) => `${Math.round(m / 1000).toLocaleString('es-ES')} km`;
+// Corriendo se suman pocos kilómetros: con un decimal, y que un primer trote no salga como «0 km»
+const kmCorrer = (m: number) => `${(Math.max(m, 100) / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km`;
 
 const PESTANAS: { clave: Clave; nombre: string; valor: (f: FilaRanking) => string }[] = [
-  { clave: 'metros', nombre: 'Kilómetros', valor: (f) => `${Math.round(f.metros / 1000).toLocaleString('es-ES')} km` },
+  { clave: 'metros', nombre: '🚴 Km en bici', valor: (f) => km(f.metros) },
+  { clave: 'correr', nombre: '🏃 Km corriendo', valor: (f) => kmCorrer(f.correr) },
   { clave: 'segundos', nombre: 'Horas', valor: (f) => `${(f.segundos / 3600).toFixed(1).replace('.', ',')} h` },
   { clave: 'desnivel', nombre: 'Desnivel', valor: (f) => `${Math.round(f.desnivel).toLocaleString('es-ES')} m` },
   { clave: 'sesiones', nombre: 'Sesiones', valor: (f) => `${f.sesiones}` },
@@ -60,7 +65,8 @@ export function PantallaRankings({ onVolver }: { onVolver: () => void }) {
         <h2>🏆 Rankings del grupo</h2>
         <Ayuda clave="rankings" />
       </div>
-      <p className="detalle">Totales de siempre de cada uno. Se actualizan al terminar cada sesión.</p>
+      <p className="detalle">Totales de siempre de cada uno. Se actualizan al terminar cada sesión. Lo que corres va en su propia
+        clasificación; las demás son solo de bici.</p>
 
       <div className="pestanas-ranking" role="tablist">
         {PESTANAS.map((p) => (
@@ -78,7 +84,7 @@ export function PantallaRankings({ onVolver }: { onVolver: () => void }) {
 
       {error && <p className="aviso">{error}</p>}
       {!datos && !error && <p className="detalle">Cargando…</p>}
-      {datos && filas.length === 0 && <p className="vacio">Aún no hay datos. ¡Sal a rodar!</p>}
+      {datos && filas.length === 0 && <p className="vacio">Aún no hay datos. {pestana === 'correr' ? '¡Estrena la cinta!' : '¡Sal a rodar!'}</p>}
       <ol className="lista-ranking">
         {filas.map((f, i) => (
           <li key={f.uid} className={f.uid === datos?.miUid ? 'yo' : undefined}>

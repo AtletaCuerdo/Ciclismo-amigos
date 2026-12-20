@@ -97,7 +97,7 @@ export const AYUDAS = {
   rankings: {
     titulo: '🏆 Rankings',
     intro: 'Quién suma más en el grupo.',
-    puntos: ['Kilómetros, horas y desnivel de todos.', 'Récords de cada subida y tramo cronometrado de los circuitos.'],
+    puntos: ['Kilómetros en bici y kilómetros corriendo, cada uno en su clasificación.', 'Horas, desnivel y sesiones de bici.', 'Récords de cada subida y tramo cronometrado de los circuitos.'],
   },
   resumenes: {
     titulo: '📊 Resúmenes',
