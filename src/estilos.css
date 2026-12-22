@@ -5797,3 +5797,22 @@ a.boton-secundario {
   .fondo-modificar { padding: 0; }
   .modal.modificar-entreno { max-height: 100dvh; height: 100dvh; border-radius: 0; }
 }
+
+/* Análisis de pulso: un bloque por grupo de series iguales */
+.analisis-grupo {
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+.analisis-grupo h3 {
+  font-size: 1rem;
+}
+.analisis-grupo-estado {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 6px;
+}
+.analisis-grupo-estado.bueno { color: #4ade80; }
+.analisis-grupo-estado.aviso { color: #facc15; }
+.analisis-grupo-estado.serio { color: #f87171; }

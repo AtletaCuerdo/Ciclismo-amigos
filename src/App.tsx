@@ -2464,7 +2464,12 @@ export default function App() {
     });
     // Huella del análisis de pulso, para compararla con la próxima vez que se haga lo mismo
     const huella = analizarFc(entreno.muestras, entreno.resumen.bloques, anteriores)?.huella;
-    if (huella) entreno.resumen.fc = { clave: huella.clave, ef: Math.round(huella.ef * 1000) / 1000 };
+    if (huella)
+      entreno.resumen.fc = {
+        clave: huella.clave,
+        ef: Math.round(huella.ef * 1000) / 1000,
+        ...(huella.otras ? { otras: huella.otras.map((o) => ({ clave: o.clave, ef: Math.round(o.ef * 1000) / 1000 })) } : {}),
+      };
     entreno.resumen.monedas = monedas.total;
     if (monedas.detalle.length) entreno.resumen.monedasDetalle = monedas.detalle;
     setTerminado({ entreno, error: null, ftpSugerido, nombreEntreno, escena });

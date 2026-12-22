@@ -662,6 +662,14 @@ ficha del entreno, en el Calendario (hoy) y en «Hoy te toca»; edita una copia 
 nombre: el calendario y TriCoach lo reconocen), «↺ Dejarlo como estaba» y casilla «Guardarlo también en mis entrenos»
 (propio nuevo «… (mío)»). No está en el selector de entrenos del recorrido. Sin reglas nuevas.
 
+22-12: **análisis de pulso arreglado** (Jesús: «no hay series iguales» con 2×20′, y con 2×10′ + 4×5′ solo miraba las 4×5′).
+Antes exigía 3 series iguales y solo analizaba el grupo más numeroso. Ahora (`analisisFc.ts`): todos los grupos de 2 o más
+series iguales (±4 % de vatios, ±15 % de duración), cada uno con su gráfica, cifras y veredicto (`grupos: GrupoFc[]`; el
+general es el peor). Con 2 series no hay prueba t: se valora por la diferencia (< 1,5 % muy bien, < 3 % bien, < 6 % atención).
+Series de 8′ o más: desacople dentro de cada serie (sin el primer cuarto). Piezas pegadas con vatios distintos (over-unders,
+«Tempo alto con cambios 3×12′») se juntan en una serie compuesta si hay 2 o más iguales. La huella guarda también los otros
+grupos (`resumen.fc.otras`) para compararlos la próxima vez. Probado con 7 sesiones reales de Jesús (16-12 a 22-12). Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

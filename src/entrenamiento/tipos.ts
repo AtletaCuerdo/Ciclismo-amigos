@@ -69,7 +69,7 @@ export interface Resumen {
   /** TSS de la sesión (potencia normalizada y FTP de ese día). */
   tss?: number;
   /** Huella del análisis de pulso (series principales y vatios por pulsación), para comparar con próximas sesiones. */
-  fc?: { clave: string; ef: number };
+  fc?: { clave: string; ef: number; otras?: { clave: string; ef: number }[] };
 }
 
 /** Título según el porcentaje del tiempo que se ha ido a rueda (para las risas del grupo). */

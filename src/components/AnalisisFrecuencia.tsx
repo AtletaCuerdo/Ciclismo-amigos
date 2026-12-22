@@ -3,7 +3,7 @@
  * serie con su tendencia, la tabla y las recomendaciones (el cálculo está en analisisFc.ts).
  */
 import { useState } from 'react';
-import type { AnalisisFc, Estado } from '../entrenamiento/analisisFc';
+import type { AnalisisFc, Estado, GrupoFc } from '../entrenamiento/analisisFc';
 
 const ESTADOS: Record<Estado, { icono: string; etiqueta: string; clase: string }> = {
   'muy-bien': { icono: '✅', etiqueta: 'Muy bien', clase: 'bueno' },
@@ -15,7 +15,7 @@ const ESTADOS: Record<Estado, { icono: string; etiqueta: string; clase: string }
 const COLOR_PULSO = '#e66767';
 const COLOR_TENDENCIA = '#e2e8f0';
 
-function GraficaSeries({ a }: { a: AnalisisFc }) {
+function GraficaSeries({ a }: { a: GrupoFc }) {
   const [foco, setFoco] = useState<number | null>(null);
   const s = a.series;
   const ys = s.map((x) => x.pulsoEstable);
@@ -98,9 +98,106 @@ function GraficaSeries({ a }: { a: AnalisisFc }) {
   );
 }
 
-export function AnalisisFrecuencia({ a }: { a: AnalisisFc }) {
+const pct1 = (x: number) => x.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+
+/** Un grupo de series iguales: cifras, gráfica (o tabla) y qué significa. */
+function GrupoSeries({ g, titulo }: { g: GrupoFc; titulo: string }) {
   const [tabla, setTabla] = useState(false);
+  const e = ESTADOS[g.estado];
+  return (
+    <div className="analisis-grupo">
+      <div className="cabecera-panel">
+        <h3>
+          {titulo}: {g.descripcion} <span className={`analisis-grupo-estado ${e.clase}`}>{e.icono} {e.etiqueta}</span>
+        </h3>
+        <button className="boton-secundario" onClick={() => setTabla((t) => !t)}>
+          {tabla ? 'Ver gráfica' : 'Ver como tabla'}
+        </button>
+      </div>
+      <div className="analisis-cifras">
+        <div>
+          <strong>
+            {g.deriva.total >= 0 ? '+' : '−'}
+            {Math.abs(Math.round(g.deriva.total))} ppm
+          </strong>
+          <span>{g.series.length === 2 ? 'de la 1.ª a la 2.ª' : 'deriva de la 1.ª a la última'}</span>
+        </div>
+        {g.series.length >= 3 ? (
+          <div>
+            <strong>{g.deriva.significativa ? 'Sí' : 'No'}</strong>
+            <span>significativa (p &lt; 0,05)</span>
+          </div>
+        ) : (
+          <div>
+            <strong>
+              {g.deriva.pct >= 0 ? '+' : '−'}
+              {pct1(Math.abs(g.deriva.pct))} %
+            </strong>
+            <span>de pulso con los mismos vatios</span>
+          </div>
+        )}
+        {g.desacople !== undefined && (
+          <div>
+            <strong>{pct1(g.desacople)} %</strong>
+            <span>desacople aeróbico</span>
+          </div>
+        )}
+        {g.dentro !== undefined && (
+          <div>
+            <strong>{pct1(g.dentro)} %</strong>
+            <span>desacople dentro de cada serie</span>
+          </div>
+        )}
+        {g.frenteAnterior && (
+          <div>
+            <strong>
+              {g.frenteAnterior.pct >= 0 ? '+' : '−'}
+              {pct1(Math.abs(g.frenteAnterior.pct))} %
+            </strong>
+            <span>eficiencia frente a la última vez</span>
+          </div>
+        )}
+      </div>
+      {tabla ? (
+        <div className="evolucion-tabla">
+          <table>
+            <thead>
+              <tr>
+                <th>Serie</th>
+                <th>Vatios</th>
+                <th>Pulso estable</th>
+                <th>Pulso final</th>
+                <th>Baja en 1′</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.series.map((s) => (
+                <tr key={s.n}>
+                  <td>{s.n}</td>
+                  <td>{Math.round(s.vatios)} W</td>
+                  <td>{Math.round(s.pulsoEstable)} ppm</td>
+                  <td>{Math.round(s.pulsoFinal)} ppm</td>
+                  <td>{s.recupera !== undefined ? `${Math.round(s.recupera)} ppm` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <GraficaSeries a={g} />
+      )}
+      <ul className="analisis-lista">
+        {g.explicacion.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function AnalisisFrecuencia({ a }: { a: AnalisisFc }) {
   const e = ESTADOS[a.estado];
+  const varios = a.grupos.length > 1;
   return (
     <div className="analisis-fc">
       <div className={`analisis-veredicto ${e.clase}`} role="status">
@@ -110,96 +207,34 @@ export function AnalisisFrecuencia({ a }: { a: AnalisisFc }) {
         <strong>{a.titulo}</strong>
       </div>
 
-      {a.tipo === 'series' && a.deriva && (
-        <div className="analisis-cifras">
-          <div>
-            <strong>
-              {a.deriva.total >= 0 ? '+' : '−'}
-              {Math.abs(Math.round(a.deriva.total))} ppm
-            </strong>
-            <span>deriva de la 1.ª a la última</span>
-          </div>
-          <div>
-            <strong>{a.deriva.significativa ? 'Sí' : 'No'}</strong>
-            <span>significativa (p &lt; 0,05)</span>
-          </div>
-          {a.desacople !== undefined && (
-            <div>
-              <strong>{a.desacople.toLocaleString('es-ES', { maximumFractionDigits: 1 })} %</strong>
-              <span>desacople aeróbico</span>
-            </div>
-          )}
-          {a.frenteAnterior && (
-            <div>
-              <strong>
-                {a.frenteAnterior.pct >= 0 ? '+' : '−'}
-                {Math.abs(a.frenteAnterior.pct).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %
-              </strong>
-              <span>eficiencia frente a la última vez</span>
-            </div>
-          )}
-        </div>
-      )}
       {a.tipo === 'libre' && a.desacople !== undefined && (
         <div className="analisis-cifras">
           <div>
-            <strong>{a.desacople.toLocaleString('es-ES', { maximumFractionDigits: 1 })} %</strong>
+            <strong>{pct1(a.desacople)} %</strong>
             <span>desacople aeróbico</span>
           </div>
         </div>
       )}
 
-      {a.tipo === 'series' && a.series.length > 1 && (
-        <>
-          <div className="cabecera-panel">
-            <h3>Pulso de cada serie: {a.descripcion}</h3>
-            <button className="boton-secundario" onClick={() => setTabla((t) => !t)}>
-              {tabla ? 'Ver gráfica' : 'Ver como tabla'}
-            </button>
-          </div>
-          {tabla ? (
-            <div className="evolucion-tabla">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Serie</th>
-                    <th>Vatios</th>
-                    <th>Pulso estable</th>
-                    <th>Pulso final</th>
-                    <th>Baja en 1′</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {a.series.map((s) => (
-                    <tr key={s.n}>
-                      <td>{s.n}</td>
-                      <td>{Math.round(s.vatios)} W</td>
-                      <td>{Math.round(s.pulsoEstable)} ppm</td>
-                      <td>{Math.round(s.pulsoFinal)} ppm</td>
-                      <td>{s.recupera !== undefined ? `${Math.round(s.recupera)} ppm` : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <>
-              <GraficaSeries a={a} />
-              <p className="detalle">
-                Puntos: pulso medio de la segunda mitad de cada serie (cuando ya se ha estabilizado). Línea discontinua: la
-                tendencia.
-              </p>
-            </>
-          )}
-        </>
+      {a.grupos.map((g, i) => (
+        <GrupoSeries key={g.series[0].inicioS} g={g} titulo={varios ? `Grupo ${i + 1}` : 'Tus series'} />
+      ))}
+      {a.grupos.length > 0 && (
+        <p className="detalle">
+          Puntos: pulso medio de la segunda mitad de cada serie (cuando ya se ha estabilizado). Línea discontinua: la tendencia.
+        </p>
       )}
 
-      <h3>Qué significa</h3>
-      <ul className="analisis-lista">
-        {a.explicacion.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ul>
+      {a.explicacion.length > 0 && (
+        <>
+          <h3>{a.tipo === 'libre' ? 'Qué significa' : 'Además'}</h3>
+          <ul className="analisis-lista">
+            {a.explicacion.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
       <h3>Recomendaciones</h3>
       <ul className="analisis-lista">
         {a.recomendaciones.map((t) => (
