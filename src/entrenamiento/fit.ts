@@ -115,6 +115,7 @@ function crc(bytes: number[]) {
 // Mensajes globales y enumerados de FIT
 const M = { fileId: 0, sesion: 18, vuelta: 19, registro: 20, evento: 21, actividad: 34 };
 const CICLISMO = 2;
+const CARRERA = 1;
 const VIRTUAL = 58; // sub_sport virtual_activity
 
 /** Resumen de un tramo de muestras (para cada vuelta y para la sesión). */
@@ -198,6 +199,7 @@ export function generarFit(e: Entreno, geo: Geo | null = null): Uint8Array {
   const w = new EscritorFit();
   const m = e.muestras;
   const r = e.resumen;
+  const deporte = r.deporte === 'correr' ? CARRERA : CICLISMO;
   const inicio = fitTiempo(e.inicio);
   const fin = m.length ? fitTiempo(m[m.length - 1].t) : inicio + r.duracionS;
   const posiciones = m.map((x) => (geo && x.s !== undefined ? geo(x.s, x.t) : null));
@@ -289,7 +291,7 @@ export function generarFit(e: Entreno, geo: Geo | null = null): Uint8Array {
       s.subida,
       INTENSIDAD_FIT[tipo],
       k === tramos.length - 1 ? 7 : 0, // session_end en la última, manual en las demás
-      CICLISMO,
+      deporte,
       VIRTUAL,
     ]);
     nVueltas++;
@@ -328,7 +330,7 @@ export function generarFit(e: Entreno, geo: Geo | null = null): Uint8Array {
       8, // session
       1, // stop
       inicio,
-      CICLISMO,
+      deporte,
       VIRTUAL,
       (fin - inicio + 1) * 1000,
       r.duracionS * 1000,

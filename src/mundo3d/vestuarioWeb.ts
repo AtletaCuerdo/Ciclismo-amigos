@@ -19,6 +19,8 @@ export interface OpcionesVestuario {
   /** Nombre que se dibuja en la equipación. */
   nombre: string;
   tienda: TiendaVestuario;
+  /** Pestaña con la que se abre («correr» si está en modo correr). */
+  pestana?: string;
   /** «Usar este ciclista». */
   alUsar: (a: AvatarWeb) => void;
   /** Se ha cerrado (con o sin cambios). */
@@ -63,6 +65,10 @@ export function abrirVestuario(o: OpcionesVestuario): () => void {
       if (quitado) return;
       vestuario = new Vestuario(renderer, ios);
       vestuario.tienda = o.tienda;
+      if (o.pestana) {
+        vestuario.pestana = o.pestana;
+        vestuario.deCorrer = o.pestana === 'correr';
+      }
       await vestuario.abrir(
         deLaWeb(o.avatar),
         o.nombre,

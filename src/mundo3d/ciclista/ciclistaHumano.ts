@@ -20,7 +20,10 @@ import { cargadorGltf, rutaPublica } from './recursos';
 import { EMPAQUETADO, binario } from '../archivos';
 import { materialCuadro } from './bici';
 import { enDetalleBajo } from './sdf';
-import { geometriaZapatilla } from './zapatilla';
+import { atuendoDe, prendaCorrer } from '../../recorrido/ropaCorrer';
+import { GLSL_ATUENDO, GLSL_ATUENDO_COMUN, colorearCorredor, uniformesAtuendo, vestirCorredor } from '../../recorrido/ropaCorrer3d';
+import type { Avatar as AvatarWeb } from '../../recorrido/avatar';
+import { SUELA_CORRER, geometriaZapatilla } from './zapatilla';
 import { equipacionPorId, texturaEquipacion } from './equipaciones';
 import { BARRIGA, PIEL_OGRO, rasgosOgro } from './ogro';
 
@@ -289,8 +292,10 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
     uCascoCentro: { value: new THREE.Vector3() },
     uCascoBorde: { value: new THREE.Vector3() },
     uCascoActivo: { value: 0 },
+    uConGuantes: { value: 1 },
     uConDorsal: { value: 0 },
     uArcoiris: { value: 0 },
+    ...uniformesAtuendo(),
     // Taller 3D: equipación dibujada (ver equipaciones.ts)
     uDiseno: { value: null as THREE.Texture | null },
     uConDiseno: { value: 0 },
@@ -303,8 +308,8 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec3 vRestN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvRestN = normal;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec3 vRestN;\n#ifdef CAPA\nattribute vec3 aReposo;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CAPA\nvRest = aReposo;\n#else\nvRest = position;\n#endif\nvRestN = normal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -324,6 +329,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         uniform float uConDorsal;
         uniform vec3 uCascoCentro, uCascoBorde;
         uniform float uCascoActivo;
+        uniform float uConGuantes;
         uniform float uArcoiris;
         uniform float uFino;
         // Rayas del campeón del mundo, de arriba abajo: azul, rojo, negro, amarillo y verde (k de 0 a 1)
@@ -346,6 +352,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         }
         // Parámetro (0 a 1) a lo largo de un segmento concreto
         float tSeg( int i, vec3 p ) { vec3 ab = uSegB[ i ] - uSegA[ i ]; return clamp( dot( p - uSegA[ i ], ab ) / dot( ab, ab ), 0.0, 1.0 ); }
+        ${GLSL_ATUENDO_COMUN}
         float cE( float x, float e, float w ) { return smoothstep( e - w, e + w, x ); }
         float bE( float x, float a, float b, float w ) { return cE( x, a, w ) * ( 1.0 - cE( x, b, w ) ); }
         float puntada( float s ) { return 0.55 + 0.45 * step( 0.4, fract( s * 260.0 ) ); }
@@ -482,11 +489,13 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         } else if ( seg == 5 || seg == 6 ) {
           // Antebrazo: piel; el guante empieza en la muñeca
           float g = cE( tS, 0.93, wT );
+          g *= uConGuantes;
           col = mix( pielC, uGuantes * pliegue, g );
           zRug = mix( -1.0, 0.75, g );
         } else if ( seg == 7 || seg == 8 ) {
           // Guante sin dedos
           float g = 1.0 - cE( tS, 0.74, wT );
+          g *= uConGuantes;
           vec3 guante = mix( uGuantes, uFranja, bE( tS, 0.0, 0.06, wT ) );
           col = mix( pielC, guante * pliegue, g );
           zRug = mix( -1.0, 0.75, g );
@@ -519,6 +528,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
           col = mix( z, uCalcetin * pliegue, calcetin );
           zRug = mix( mix( 0.28, 0.8, suela ), 0.8, calcetin );
         }
+        ${GLSL_ATUENDO}
         // Dentro del casco: el acolchado interior (por las rejillas no se ve la cabeza)
         if ( uCascoActivo > 0.5 && seg >= 1 && seg <= 2 ) {
           vec3 dC = normalize( vRest - uCascoCentro );
@@ -563,7 +573,7 @@ function materialEquipacion(base: THREE.MeshPhysicalMaterial) {
         #endif`,
       );
   };
-  m.customProgramCacheKey = () => 'equipacion-ciclista-7';
+  m.customProgramCacheKey = () => 'equipacion-ciclista-9';
   return m;
 }
 
@@ -741,7 +751,7 @@ export class JineteHumano {
     const uc = this.material.userData.uniformes;
     uc.uCascoCentro.value.copy(this.equipo.recorte.centro);
     uc.uCascoBorde.value.copy(this.equipo.recorte.borde);
-    uc.uCascoActivo.value = 1;
+    uc.uCascoActivo.value = avatar.corre ? 0 : 1;
 
     // Cejas del color del pelo
     this.raiz.traverse((o) => {
@@ -802,7 +812,7 @@ export class JineteHumano {
         plantilla.material as THREE.MeshStandardMaterial,
         avatar.colorPelo,
         p.normalPelo,
-        recortar ? this.equipo.recorte : null,
+        recortar && !avatar.corre ? this.equipo.recorte : null,
       );
       this.materiales.push(mat);
       pelo.material = mat;
@@ -820,7 +830,7 @@ export class JineteHumano {
     this.equipo.grupo.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
-    cabeza.add(this.equipo.grupo);
+    if (!avatar.corre) cabeza.add(this.equipo.grupo); // corriendo, sin casco
     if (ogro) {
       const rasgos = rasgosOgro(p.medidas[sexo], PIEL_OGRO);
       rasgos.traverse((o) => {
@@ -833,10 +843,20 @@ export class JineteHumano {
 
     // Zapatillas (en coordenadas de reposo, colgadas de cada pie)
     this.matZapatillas = materialCuadro('#f1f1f1', avatar.franja);
+    if (avatar.corre) {
+      // Tela y espuma, sin el brillo de las de ciclismo; y sin guantes
+      this.matZapatillas.clearcoat = 0;
+      this.matZapatillas.metalness = 0;
+      this.matZapatillas.roughness = 0.9;
+      this.matZapatillas.envMapIntensity = 0.5;
+      uc.uConGuantes.value = 0;
+    }
     this.materiales.push(this.matZapatillas);
+    const zapas = avatar.corre ? prendaCorrer(atuendoDe(avatar).zapas)!.zapatilla! : undefined;
+    if (avatar.corre) this.materiales.push(...vestirCorredor(cuerpo, this.material, () => materialEquipacion(p.materialBase[sexo]), p.materialBase[sexo].userData.medidas, avatar as AvatarWeb));
     for (const lado of ['l', 'r'] as const) {
-      const z = new THREE.Mesh(geometriaZapatilla(cuerpo, sexo, lado), this.matZapatillas);
-      z.userData.lejos = enDetalleBajo(() => geometriaZapatilla(cuerpo, sexo, lado));
+      const z = new THREE.Mesh(geometriaZapatilla(cuerpo, sexo, lado, zapas?.tipo), this.matZapatillas);
+      z.userData.lejos = enDetalleBajo(() => geometriaZapatilla(cuerpo, sexo, lado, zapas?.tipo));
       z.castShadow = true;
       const pie = hueso(lado === "l" ? 'foot_l' : 'foot_r');
       z.applyMatrix4(pie.matrixWorld.clone().invert());
@@ -879,6 +899,21 @@ export class JineteHumano {
     this.gel = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.032), matGel);
     this.gel.visible = false;
     padre.add(this.gel);
+
+    if (avatar.corre) {
+      // De pie en reposo: cuánto queda el tobillo por encima de la suela y cómo apunta el pie
+      const local = (b: THREE.Bone) => padre.worldToLocal(b.getWorldPosition(new THREE.Vector3()));
+      const pie = local(H.foot_l);
+      const dedo = local(H.ball_l);
+      cuerpo.geometry.computeBoundingBox();
+      const suelo = padre.worldToLocal(new THREE.Vector3(0, cuerpo.geometry.boundingBox!.min.y, 0).applyMatrix4(cuerpo.matrixWorld)).y;
+      const tobillo = pie.y - suelo + SUELA_CORRER[zapas!.tipo] * ESCALA;
+      this.pieReposo = {
+        angulo: Math.atan2(dedo.y - pie.y, dedo.x - pie.x),
+        tobillo,
+        cadera: tobillo + this.largos.muslo + this.largos.gemelo,
+      };
+    }
 
     this.colocarCadera();
     this.posicionSentado.copy(this.raiz.position);
@@ -984,6 +1019,8 @@ export class JineteHumano {
     (u.uDorsal.value as THREE.Texture | null)?.dispose();
     u.uDorsal.value = texturaDorsal(nombre, semilla);
     u.uConDorsal.value = 1;
+    this.nombreRopa = nombre ?? '';
+    if (this.avatarRopa?.corre) this.actualizarColores(this.avatarRopa);
     this.nombreDiseno = nombre ?? '';
     if (this.avatarDiseno) this.actualizarColores(this.avatarDiseno);
   }
@@ -992,7 +1029,12 @@ export class JineteHumano {
   private nombreDiseno = '';
   private avatarDiseno: Avatar | null = null;
 
+  /** Nombre que va dibujado en el tritraje y último avatar aplicado. */
+  private nombreRopa = '';
+  private avatarRopa: Avatar | null = null;
+
   actualizarColores(a: Avatar) {
+    this.avatarRopa = a;
     const u = this.material.userData.uniformes;
     u.uMaillot.value.set(a.maillot);
     u.uFranja.value.set(a.franja);
@@ -1024,6 +1066,13 @@ export class JineteHumano {
       this.equipo.actualizarColores({ casco: a.casco, acento: e.acento });
       this.matZapatillas.userData.uniformes.uPintura2.value.set(e.acento);
     }
+    if (a.corre) {
+      // Corriendo: su ropa y los colores de sus zapatillas
+      colorearCorredor(u, a as AvatarWeb, this.nombreRopa);
+      const z = prendaCorrer(atuendoDe(a).zapas)!.zapatilla!;
+      this.matZapatillas.userData.uniformes.uPintura.value.set(z.suela);
+      this.matZapatillas.userData.uniformes.uPintura2.value.set(z.color);
+    }
   }
 
   /** Mano derecha hacia la cara, con los dedos cerrados sobre el gel. */
@@ -1037,9 +1086,9 @@ export class JineteHumano {
   }
 
   /** Orienta la mano (dedos y palma) y cierra los dedos alrededor del manillar. */
-  private agarrar(lado: 'l' | 'r', s: number) {
+  private agarrar(lado: 'l' | 'r', s: number, deseado = this.agarreDeseado(s)) {
     const m = this.manos[lado];
-    const { dedos, palma, curva, pulgar } = this.agarreDeseado(s);
+    const { dedos, palma, curva, pulgar } = deseado;
     const F = this.dirMundo(dedos.x, dedos.y, dedos.z);
     const N = this.dirMundo(palma.x, palma.y, palma.z);
     // 1) dedos hacia delante  2) giro alrededor de los dedos hasta que la palma mire a la maneta
@@ -1180,6 +1229,98 @@ export class JineteHumano {
         .getWorldPosition(new THREE.Vector3())
         .add(this.dirMundo(Math.cos(inclinacion), Math.sin(inclinacion), 0).multiplyScalar(0.15));
       apuntar(H[`foot_${lado}`], H[`ball_${lado}`], punta);
+    }
+  }
+
+  // ---- Corriendo (sin bici) ----
+
+  /** Ángulo del empeine con el pie plano, altura del tobillo sobre el suelo y de la cadera de pie. */
+  private pieReposo: { angulo: number; tobillo: number; cadera: number } | null = null;
+
+  /**
+   * Postura de carrera.
+   * @param fase 0 … 1: un ciclo completo (dos pasos); la derecha apoya en 0 y la izquierda en 0,5
+   * @param v velocidad (m/s): cambia la zancada, el braceo y la inclinación; por debajo de ~7 km/h, anda
+   * @param cuesta tangente de la pendiente del suelo
+   */
+  correr(fase: number, v: number, periodo: number, cuesta: number) {
+    const H = this.huesos;
+    const padre = this.raiz.parent!;
+    const r = this.pieReposo!;
+    const k = THREE.MathUtils.smoothstep(v, 1.7, 2.3); // 0 andando … 1 corriendo
+    const brio = Math.min(1, v / 4.5); // amplitud de los gestos
+    const quieto = v < 0.2;
+    // Apoyo: lo que el suelo recorre bajo el cuerpo con el pie puesto (si no, parecería que patina)
+    const apoyo = quieto ? 1 : Math.min(0.62 - 0.22 * k, 0.8 / (v * periodo));
+    const largo = quieto ? 0 : v * periodo * apoyo;
+    const delante = largo * (0.5 - 0.08 * k);
+    const medio = apoyo / 2;
+    const bote = quieto ? 0 : -(0.012 + 0.022 * k) * Math.cos(4 * Math.PI * (fase - medio)) * (2 * k - 1);
+    const alto = r.cadera * (0.985 - 0.035 * k) + bote;
+    this.raiz.position.copy(this.posicionSentado).sub(this.postura.cadera);
+    this.raiz.position.y += alto;
+    padre.updateWorldMatrix(true, true);
+    for (const [h, q] of this.reposo) h.quaternion.copy(q);
+    this.raiz.updateMatrixWorld(true);
+
+    // Tronco casi vertical (algo más inclinado cuanto más deprisa y cuesta arriba), mirada al frente
+    const giroTronco = 0.1 * brio * Math.cos(2 * Math.PI * (fase - 0.05));
+    const inc = quieto ? 0.01 : 0.03 + 0.07 * k * brio + Math.max(0, cuesta) * 0.5;
+    for (const [h, f] of [[H.spine_01, 0.8], [H.spine_02, 1], [H.spine_03, 1.2]] as const)
+      apuntar(h, H.neck_01, h.getWorldPosition(new THREE.Vector3()).add(this.dirMundo(inc * f, 1, 0)));
+    girarMundo(H.spine_02, new THREE.Quaternion().setFromAxisAngle(this.dirMundo(0, 1, 0), giroTronco));
+    apuntar(H.neck_01, H.Head, H.neck_01.getWorldPosition(new THREE.Vector3()).add(this.dirMundo(0.16, 1, 0)));
+    orientar(H.Head, this.cara, this.dirMundo(1, -0.06, 0));
+
+    // Brazos: codo doblado y balanceo contrario a la pierna de su lado
+    for (const [lado, s, f0] of [['l', -1, 0.5], ['r', 1, 0]] as const) {
+      const vaiven = quieto ? 0 : Math.cos(2 * Math.PI * (fase - f0 - 0.05));
+      // Con la pierna de su lado delante, el brazo va atrás
+      const a = -0.18 * k - vaiven * (0.3 + 0.4 * k * brio);
+      const doblez = 0.25 + 1.3 * k + (vaiven < 0 ? 0.25 : -0.1) * Math.abs(vaiven) * k;
+      const hombro = H[`upperarm_${lado}`].getWorldPosition(new THREE.Vector3());
+      const codo = hombro.clone().addScaledVector(this.dirMundo(Math.sin(a), -Math.cos(a), 0.16 * s), this.largos.brazo);
+      apuntar(H[`upperarm_${lado}`], H[`lowerarm_${lado}`], codo);
+      const b = a + doblez;
+      const ante = this.dirMundo(Math.sin(b), -Math.cos(b), -0.3 * s * k * (vaiven < 0 ? 1 : 0.4));
+      apuntar(H[`lowerarm_${lado}`], H[`hand_${lado}`], codo.clone().addScaledVector(ante, this.largos.antebrazo));
+      // Puño suelto, con la palma hacia dentro
+      const dedos = new THREE.Vector3(Math.sin(b), -Math.cos(b), -0.25 * s * k).normalize();
+      const palma = new THREE.Vector3(0, 0, -s);
+      this.agarrar(lado, s, { dedos, palma: palma.addScaledVector(dedos, -palma.dot(dedos)).normalize(), curva: [0.75, 0.95, 0.6], pulgar: 0.6 });
+    }
+
+    // Piernas: el pie sigue su recorrido (apoyo hacia atrás a la velocidad del suelo, y vuelta por el aire)
+    const suave = (x: number) => x * x * (3 - 2 * x);
+    const talon = 0.16 + 0.3 * k * brio; // lo que sube el pie por detrás
+    for (const [lado, s, f0] of [['l', -1, 0.5], ['r', 1, 0]] as const) {
+      const f = (((fase - f0) % 1) + 1) % 1;
+      let x = 0;
+      let y = 0;
+      let punta = 0; // giro del pie respecto al suelo (positivo: puntera arriba)
+      if (!quieto) {
+        if (f < apoyo) {
+          const u = f / apoyo;
+          x = delante - largo * u;
+          // Llega de talón (andando, más) y al final se levanta el talón
+          const sube = u > 0.55 ? suave((u - 0.55) / 0.45) : 0;
+          punta = (0.22 - 0.1 * k) * Math.max(0, 1 - u / 0.15) - 0.75 * sube;
+          y = 0.085 * sube;
+        } else {
+          const u = (f - apoyo) / (1 - apoyo);
+          x = delante - largo * (1 - suave(u)) - 0.1 * k * Math.sin(Math.PI * Math.min(1, u * 1.6));
+          y = 0.085 * (1 - u) * (1 - u) + talon * Math.sin(Math.PI * Math.pow(u, 0.75));
+          punta = THREE.MathUtils.lerp(-0.75 - 0.45 * k * Math.sin(Math.PI * Math.min(1, u * 1.5)), 0.22 - 0.1 * k, suave(u));
+        }
+      }
+      const cadera = H[`thigh_${lado}`].getWorldPosition(new THREE.Vector3());
+      const pie = this.aMundo(new THREE.Vector3(x, r.tobillo + y + x * cuesta, (0.085 - 0.03 * k) * s));
+      const rodilla = articulacion3D(cadera, pie, this.largos.muslo, this.largos.gemelo, this.dirMundo(1, 0.2, 0));
+      apuntar(H[`thigh_${lado}`], H[`calf_${lado}`], rodilla);
+      apuntar(H[`calf_${lado}`], H[`foot_${lado}`], pie);
+      const a = r.angulo + punta + Math.atan(cuesta);
+      const p = H[`foot_${lado}`].getWorldPosition(new THREE.Vector3()).add(this.dirMundo(Math.cos(a), Math.sin(a), 0.1 * s).multiplyScalar(0.15));
+      apuntar(H[`foot_${lado}`], H[`ball_${lado}`], p);
     }
   }
 

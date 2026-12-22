@@ -7,6 +7,7 @@
  * (unión suave de esferas), y quien la usa la cuelga del hueso del pie.
  */
 import * as THREE from 'three';
+import type { TipoZapatilla } from './ropaCorrer';
 import { mallaGuardada } from './cacheMallas';
 import { cilindroZ, libre, mallaSdf, tuboCurvo, type Primitiva } from './sdf';
 
@@ -42,8 +43,12 @@ const FRANJA: [number, number, number, number] = [1, 0, 0, 0];
 const SUELA: [number, number, number, number] = [0, 1, 0, 0];
 const CIERRE: [number, number, number, number] = [0, 0, 1, 0];
 
-export function geometriaZapatilla(cuerpo: THREE.SkinnedMesh, clave: string, lado: 'l' | 'r') {
-  return mallaGuardada(`zapatilla|${clave}|${lado}`, () => {
+/** Grosor de la suela de las zapatillas de correr por debajo del pie (m). */
+export const SUELA_CORRER: Record<TipoZapatilla, number> = { rodaje: 0.028, montana: 0.032, carbono: 0.042 };
+
+/** `correr`: zapatilla de correr de ese tipo (suela de espuma, sin cierre de rueda); si no, la de ciclismo. */
+export function geometriaZapatilla(cuerpo: THREE.SkinnedMesh, clave: string, lado: 'l' | 'r', correr?: TipoZapatilla) {
+  return mallaGuardada(`zapatilla${correr ? `Correr4${correr}` : ''}|${clave}|${lado}`, () => {
     const pts = verticesPie(cuerpo, lado);
     const caja3 = new THREE.Box3().setFromPoints(pts);
     const suelo = caja3.min.y;
@@ -102,7 +107,9 @@ export function geometriaZapatilla(cuerpo: THREE.SkinnedMesh, clave: string, lad
     };
     prims.push(...tuboCurvo(centros, interp(altos), interp(anchos), { k: 0.01, id: 1, lateral: [lat.x, 0, lat.z], divisiones: 24 }));
     // Suela: plataforma plana bajo la horma
-    prims.push(...tuboCurvo(centros.map(([x, , z]) => [x, suelo - 0.004, z] as [number, number, number]), () => 0.009, (u) => interp(anchos)(u) + 0.002, { k: 0.012, id: 2, lateral: [lat.x, 0, lat.z], divisiones: 24 }));
+    const bajo = correr ? SUELA_CORRER[correr] : 0.013;
+    const alta = correr === 'carbono';
+    prims.push(...tuboCurvo(centros.map(([x, , z]) => [x, suelo - (alta ? 0.018 : correr ? 0.013 : 0.004), z] as [number, number, number]), () => (alta ? 0.026 : correr ? 0.02 : 0.009), (u) => interp(anchos)(u) + (alta ? 0.009 : correr ? 0.006 : 0.002), { k: 0.012, id: 2, lateral: [lat.x, 0, lat.z], divisiones: 24 }));
     // Recorte del borde superior (inclinado: más alto en el talón) y de la base plana
     const zTalon = caja3.min.z;
     const largo = caja3.max.z - zTalon;
@@ -110,9 +117,13 @@ export function geometriaZapatilla(cuerpo: THREE.SkinnedMesh, clave: string, lad
       libre(
         (_x, y, z) => {
           const t = THREE.MathUtils.clamp((z - zTalon) / largo, 0, 1);
-          const alto = tobillo + 0.006 - 0.05 * Math.max(0, t - 0.45);
+          const alto = tobillo + (correr ? 0.016 : 0.006) - 0.05 * Math.max(0, t - 0.45);
           // Lo que se quita: por encima del borde y por debajo de la suela
-          return Math.min(alto - y, y - (suelo - 0.013));
+          let base = suelo - bajo;
+          // Tacos de la de montaña, y la puntera y el talón levantados de la de placa
+          if (correr === 'montana') base += 0.0055 * (Math.sin(z * 330) > -0.15 ? 0 : 1);
+          if (alta) base += 0.022 * Math.max(0, t - 0.72) ** 2 * 12 + 0.02 * Math.max(0, 0.16 - t) ** 2 * 20;
+          return Math.min(alto - y, y - base);
         },
         [caja3.min.x - 0.03, suelo - 0.05, zTalon - 0.03],
         [caja3.max.x + 0.03, tobillo + 0.05, caja3.max.z + 0.03],
@@ -125,15 +136,27 @@ export function geometriaZapatilla(cuerpo: THREE.SkinnedMesh, clave: string, lad
     const yRueda = tobillo - 0.012;
     const rueda = cilindroZ([0, 0, 0], 0.013, 0.005, { bisel: 0.002 });
     // Girada para mirar hacia arriba y un poco hacia fuera
-    prims.push(
+    if (!correr) prims.push(
       libre((x, y, z) => rueda.d(x - cx, z - zRueda, -(y - yRueda - 0.004)), [cx - 0.02, yRueda - 0.02, zRueda - 0.02], [cx + 0.02, yRueda + 0.02, zRueda + 0.02], {
         id: 3,
       }),
     );
     const g = mallaSdf(prims, {
       paso: 0.0022,
-      atributo: (_x, y, z, id) => {
+      atributo: (x, y, z, id) => {
         if (id === 3) return CIERRE;
+        if (correr) {
+          // Espuma clara, goma negra abajo y el empeine del color de la equipación
+          if (y < suelo - bajo + (correr === 'montana' ? 0.011 : 0.005)) return SUELA;
+          if (correr === 'montana' && (z - zTalon) / largo > 0.9 && y > suelo + 0.003 && y < suelo + 0.026) return SUELA; // puntera reforzada
+          if (alta && Math.abs(y - (suelo - bajo * 0.42)) < 0.0026) return CIERRE; // la placa de carbono
+          if (y < suelo + 0.006) return EMPEINE;
+          const t = (z - zTalon) / largo;
+          const w = Math.abs((x - talon.x) * lat.x + (z - talon.z) * lat.z - (tramos[Math.min(N - 1, Math.max(0, Math.floor(t * N)))].wMin + tramos[Math.min(N - 1, Math.max(0, Math.floor(t * N)))].wMax) / 2);
+          // Cordones cruzando el empeine y una banda inclinada en el lateral
+          if (w < 0.021 && t > 0.44 && t < 0.72 && y > suelo + 0.035) return (t * largo) % 0.013 < 0.0055 ? EMPEINE : SUELA;
+          return w > 0.02 && y < suelo + 0.06 && Math.abs(t + (y - suelo) * 2.2 - 0.6) < 0.035 ? EMPEINE : FRANJA;
+        }
         if (y < suelo + 0.003) return SUELA;
         // Dos franjas en diagonal por el lateral y la puntera
         const t = (z - zTalon) / largo;

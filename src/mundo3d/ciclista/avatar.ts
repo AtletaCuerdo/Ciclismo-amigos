@@ -4,6 +4,8 @@
  * (solo se usa para calcular la velocidad virtual).
  */
 
+import type { Atuendo } from '../../recorrido/ropaCorrer';
+
 export type ModeloBici = 'ruta' | 'aero' | 'escaladora' | 'cabra';
 export type TipoRuedas = 'bajo' | 'medio' | 'alto' | 'lenticular';
 export type Sexo = 'hombre' | 'mujer';
@@ -11,6 +13,8 @@ export type Peinado = 'calvo' | 'rapado' | 'corto' | 'largo' | 'monos';
 export type Casco = 'ruta' | 'aeroRuta' | 'aero' | 'clasico' | 'gorra';
 
 export interface Avatar {
+  /** Corre en la cinta: sin bici ni casco. No se guarda en el perfil, lo pone la app al dibujar. */
+  corre?: boolean;
   maillot: string; // colores en formato #rrggbb
   franja: string;
   culotte: string;
@@ -33,6 +37,8 @@ export interface Avatar {
   especie?: 'beluga' | 'ogro';
   /** Taller 3D: equipación dibujada (id de equipaciones.ts); sin ella, los 3 colores de siempre. */
   equipacion?: string;
+  /** Ropa y zapatillas de correr (recorrido/ropaCorrer.ts). */
+  atuendo?: Atuendo;
 }
 
 /**
@@ -145,6 +151,7 @@ export function normalizarAvatar(a: unknown): Avatar | null {
     equipacion: typeof o.equipacion === 'string' ? o.equipacion : undefined,
     ...(o.especie === 'beluga' || o.especie === 'ogro' ? { especie: o.especie } : {}),
     ...(o.arcoiris === true ? { arcoiris: true } : {}),
+    ...(o.atuendo ? { atuendo: o.atuendo as Atuendo } : {}),
   };
 }
 

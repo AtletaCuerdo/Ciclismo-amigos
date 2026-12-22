@@ -2,7 +2,7 @@ import { cargarGraficos, guardarGraficos, type Graficos } from './recorrido/graf
 import { Ayuda } from './components/Ayuda';
 import { equipacionTiendaPorId, ponerEquipacion } from './recorrido/equipacionesTienda';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
+import { CintaCorrer, Potenciometro, Pulsometro, RodilloFtms, SensorCsc } from './ble/dispositivos';
 import type { RangoPotencia } from './ble/parsers';
 import { bluetoothDisponible, type EventosSensor, type TipoLog } from './ble/SensorBle';
 import { AjustesSensorCsc } from './components/AjustesSensorCsc';
@@ -18,6 +18,7 @@ import { Nube, desactivarEspejo } from './cuenta/sincronizar';
 import { PantallaCuenta, type EstadoSync } from './components/PantallaCuenta';
 import { ControlesRodillo } from './components/ControlesRodillo';
 import { EditorAvatar } from './components/EditorAvatar';
+import { ponerCorrer, prendaCorrer } from './recorrido/ropaCorrer';
 import { EditorEntrenamientos } from './components/EditorEntrenamientos';
 import { Historial } from './components/Historial';
 import { Metrica, formatearTiempo } from './components/Metrica';
@@ -38,7 +39,9 @@ import {
   comprarMaterial,
   materialPorId,
   regalarMaterial,
+  comprarCorrer,
   comprarEquipacion,
+  tieneCorrer,
   tieneEquipacion,
   tieneMaterial,
   existencias,
@@ -113,6 +116,11 @@ import {
   crearEstrella,
   recolocarEstrellas,
   ESTRELLAS,
+  nombreBot,
+  cartelBot,
+  fichaBotsAnfitrion,
+  botsDelAnfitrion,
+  moverBotsRemotos,
   type IdEstrella,
   type Bot,
 } from './recorrido/bots';
@@ -156,7 +164,10 @@ const VistaPreviaAvatar = lazy(() => import('./components/VistaPreviaAvatar'));
 // Tipos del estado
 // ---------------------------------------------------------------------------
 
-type Fuente = 'ftms' | 'pm' | 'csc' | 'hr';
+type Fuente = 'ftms' | 'pm' | 'csc' | 'hr' | 'cinta';
+/** En qué se rueda: bici en el rodillo o corriendo en la cinta (se recuerda en este aparato). */
+type Deporte = 'bici' | 'correr';
+const CLAVE_DEPORTE = 'rodillos.deporte';
 type NombreMetrica = 'potencia' | 'cadencia' | 'velocidad' | 'pulso';
 type Pantalla =
   | 'inicio'
@@ -251,7 +262,7 @@ export interface EntrenoActivo {
   inicioS: number;
 }
 
-const DATOS_VACIOS: Datos = { ftms: {}, pm: {}, csc: {}, hr: {} };
+const DATOS_VACIOS: Datos = { ftms: {}, pm: {}, csc: {}, hr: {}, cinta: {} };
 const CONEXION_INICIAL: InfoConexion = { estado: 'desconectado', error: null };
 /** Un dato con más de 3 s de antigüedad se considera perdido. */
 const FRESCURA_MS = 3000;
@@ -313,6 +324,7 @@ export default function App() {
     pm: CONEXION_INICIAL,
     csc: CONEXION_INICIAL,
     hr: CONEXION_INICIAL,
+    cinta: CONEXION_INICIAL,
   });
   const [log, setLog] = useState<EntradaLog[]>([]);
   const [rango, setRango] = useState<RangoPotencia | null>(null);
@@ -320,6 +332,12 @@ export default function App() {
   const [ahora, setAhora] = useState(() => Date.now());
   // Vatios simulados para probar sin rodillo (null = desactivado)
   const [demoVatios, setDemoVatios] = useState<number | null>(null);
+  const [demoKmh, setDemoKmh] = useState(10);
+  const [deporte, setDeporte] = useState<Deporte>(() => (leerLocal(CLAVE_DEPORTE) === 'correr' ? 'correr' : 'bici'));
+  useEffect(() => guardarLocal(CLAVE_DEPORTE, deporte), [deporte]);
+  const corre = deporte === 'correr';
+  const correRef = useRef(corre);
+  correRef.current = corre;
 
   // ---- Circuito elegido (se recuerda en el navegador) ----
   const [circuitoId, setCircuitoId] = useState(() => {
@@ -565,6 +583,7 @@ export default function App() {
       pm: new Potenciometro(eventos('pm'), (d) => actualizar('pm', d)),
       csc: new SensorCsc(eventos('csc'), (d) => actualizar('csc', d), () => ajustesRef.current.circunferencia),
       hr: new Pulsometro(eventos('hr'), (ppm) => actualizar('hr', { pulso: ppm })),
+      cinta: new CintaCorrer(eventos('cinta'), (d) => actualizar('cinta', { velocidad: d.velocidad, pulso: d.pulso })),
     };
   });
 
@@ -627,7 +646,8 @@ export default function App() {
   );
   const potenciaSensores = potReal.valor !== undefined ? potReal : { valor: potEstimada, fuente: 'Sensor velocidad' };
   // Modo demostración: vatios simulados cuando no hay ningún sensor de potencia
-  const usarDemo = demoVatios !== null && potenciaSensores.valor === undefined;
+  const velocidadCinta = fresco(datos.cinta.velocidad);
+  const usarDemo = demoVatios !== null && (corre ? velocidadCinta === undefined : potenciaSensores.valor === undefined);
   const potencia = usarDemo ? { valor: demoVatios ?? 0, fuente: 'Simulación' } : potenciaSensores;
   const esEstimada = !usarDemo && potReal.valor === undefined && potEstimada !== undefined;
 
@@ -650,13 +670,14 @@ export default function App() {
     usarDemo && cadenciaSensores.valor === undefined
       ? { valor: demoVatios! > 0 ? 85 : 0, fuente: 'Simulación' }
       : cadenciaSensores;
-  const velocidad = primero([
+  // Corriendo manda la cinta y nada más: ni pendiente, ni peso, ni geles, ni zapatillas cambian la velocidad
+  const velocidad = corre ? { valor: velocidadCinta ?? (usarDemo ? demoKmh : undefined), fuente: usarDemo ? 'Simulación' : 'Cinta' } : primero([
     ['Rodillo FTMS', fresco(datos.ftms.velocidad)],
     ['Sensor velocidad', velocidadCsc],
   ]);
   const pulso = primero([
     ['Pulsómetro', fresco(datos.hr.pulso)],
-    ['Rodillo FTMS', fresco(datos.ftms.pulso)],
+    corre ? ['Cinta', fresco(datos.cinta.pulso)] : ['Rodillo FTMS', fresco(datos.ftms.pulso)],
   ]);
 
   // Reloj para descartar datos viejos aunque no llegue nada nuevo
@@ -668,11 +689,11 @@ export default function App() {
   // ---- Grabación (1 muestra por segundo) ----
   const actualRef = useRef<ValoresActuales>({ potenciaEsEstimada: false });
   actualRef.current = {
-    potencia: potencia.valor,
-    cadencia: cadencia.valor,
+    potencia: corre ? undefined : potencia.valor,
+    cadencia: corre ? undefined : cadencia.valor,
     velocidad: velocidad.valor,
     pulso: pulso.valor,
-    potenciaEsEstimada: esEstimada,
+    potenciaEsEstimada: esEstimada && !corre,
   };
   // En el recorrido, la velocidad es la virtual (sale de los vatios y la pendiente)
   const leerActual = (): ValoresActuales =>
@@ -682,7 +703,7 @@ export default function App() {
     leerActual,
     () => pendienteRef.current,
     () => adelantoRef.current,
-    () => ({ pesoKg: perfil.pesoKg, edad: perfil.edad, sexo: perfil.sexo }),
+    () => ({ pesoKg: perfil.pesoKg, edad: perfil.edad, sexo: perfil.sexo, corre }),
     () => ({ ftp: perfil.ftp, objetivo: objetivoRef.current }),
   );
 
@@ -739,11 +760,13 @@ export default function App() {
       velocidad: pegadoRef.current ? pegadoRef.current.v * 3.6 : leerActual().velocidad,
       cadencia: actualRef.current.cadencia,
       distancia: enRecorridoRef.current ? posicionAhora() : distanciaRef.current,
-      juntos: enRecorridoRef.current ? juntosRef.current : null,
+      juntos: enRecorridoRef.current && !correRef.current ? juntosRef.current : null,
       exige: exigeRef.current,
       // Quedada: lo que iría yo solo (para saber quién tira) y si me he soltado del grupo
       vp: enRecorridoRef.current ? velVirtualRef.current : undefined,
-      suelto: sueltoQuedadaRef.current,
+      // Corriendo, siempre suelto: ni arrastro al grupo de bicis ni me arrastra
+      suelto: sueltoQuedadaRef.current || correRef.current,
+      corre: correRef.current,
       // Para que los amigos puedan unirse a mi entreno («🏋️ Su entreno»)
       en: enRecorridoRef.current ? (entrenoActivoRef.current?.entreno.nombre ?? null) : null,
     }),
@@ -813,18 +836,19 @@ export default function App() {
       const g = grabacionRef.current;
       const w = actualRef.current.potencia ?? 0;
       const cad = actualRef.current.cadencia ?? 0;
+      const kmh = actualRef.current.velocidad ?? 0;
       if (g.corriendo) {
         pausadoSoloRef.current = false;
         // Bajando se puede ir sin pedalear: solo cuenta si la bici casi se ha parado
         const bajando = (pendienteRef.current ?? 0) < -2;
-        const parado = w < 15 && cad < 10 && (!bajando || velVirtualRef.current < 5) && !pegadoRef.current;
+        const parado = correRef.current ? kmh < 0.5 : w < 15 && cad < 10 && (!bajando || velVirtualRef.current < 5) && !pegadoRef.current;
         quieto = parado ? quieto + 1 : 0;
         if (quieto >= 5) {
           quieto = 0;
           g.pausar();
           pausadoSoloRef.current = true;
         }
-      } else if (pausadoSoloRef.current && g.hayDatos && w > 40) {
+      } else if (pausadoSoloRef.current && g.hayDatos && (correRef.current ? kmh > 1 : w > 40)) {
         pausadoSoloRef.current = false;
         g.iniciar();
       }
@@ -968,9 +992,11 @@ export default function App() {
       if (botsRef.current.length) {
         // Las grupetas compartidas avanzan siempre (van a su ritmo aunque tú pares); las tuyas, solo si ruedas
         const compartidas = botsRef.current.filter((b) => b.sim || b.lider?.sim);
-        const mias = botsRef.current.filter((b) => !b.sim && !b.lider?.sim);
+        const mias = botsRef.current.filter((b) => !b.sim && !b.lider?.sim && !b.remoto);
         const ahoraSrv = Date.now() + desfaseRef.current;
         if (compartidas.length) avanzarBots(compartidas, dt, [], ahoraSrv);
+        // Los del anfitrión van donde dice él (aunque yo pare)
+        moverBotsRemotos(botsRef.current, dt, ahoraSrv);
         if (corriendoRef.current && mias.length) {
           // Pogačar y Sanders: cada 10 minutos rodando vuelven a salir por detrás para pasarte
           recolocarEstrellas(mias, posicionAhora(), f.v, dt);
@@ -982,7 +1008,7 @@ export default function App() {
         const yo = posicionAhora();
         const ahoraSrv = Date.now() + desfaseRef.current;
         const huecos = otrosRef.current
-          .filter((c) => (c.velocidad ?? 0) > 7)
+          .filter((c) => (c.velocidad ?? 0) > 7 && !c.corre)
           .map((c) => {
             const edad = Math.min(2, Math.max(0, (ahoraSrv - c.t) / 1000));
             const pos = (c.distancia ?? 0) + ((c.velocidad ?? 0) / 3.6) * edad;
@@ -1001,7 +1027,7 @@ export default function App() {
         ]);
       }
       // Quedada, todos juntos: vamos pegados, así que el rebufo no cuenta (tampoco para saber quién tira)
-      if (sinRebufoRef.current) objetivoRebufo = 0;
+      if (sinRebufoRef.current || correRef.current) objetivoRebufo = 0;
       // Suavizado: el rebufo entra y sale en ~1 s, sin parpadeos
       rebufoRef.current += (objetivoRebufo - rebufoRef.current) * Math.min(1, dt * 2);
       if (rebufoRef.current < 0.005) rebufoRef.current = 0;
@@ -1011,17 +1037,21 @@ export default function App() {
       const grado = pendienteRuta(distanciaRef.current);
       // La pendiente del recorrido alimenta el desnivel acumulado de la grabación
       pendienteRef.current = grado;
-      if (corriendoRef.current) f.actualizar(actualRef.current.potencia ?? 0, grado, dt);
+      // Corriendo: exactamente la velocidad de la cinta, también cuesta arriba
+      if (corriendoRef.current && correRef.current) f.v = (actualRef.current.velocidad ?? 0) / 3.6;
+      else if (corriendoRef.current) f.actualizar(actualRef.current.potencia ?? 0, grado, dt);
       else f.detener();
       // Nutrición en efecto: con los mismos vatios se avanza un poco más rápido (también cuenta en
       // la distancia y la velocidad media que se graban y se suben a Strava)
       const ef = efectoRef.current;
-      const mejora = ef && Date.now() < ef.hasta ? nutricionPorId(ef.id).mejora : 0;
+      const mejora = !correRef.current && ef && Date.now() < ef.hasta ? nutricionPorId(ef.id).mejora : 0;
       velVirtualRef.current = f.v * 3.6 * (1 + mejora);
       // Pegado a otro, los tramos cronometrados no cuentan (el tiempo sería el suyo)
-      const eventosCrono = cronoRef.current.actualizar(posicionAhora(), t, corriendoRef.current && !pegadoRef.current);
+      const eventosCrono = cronoRef.current.actualizar(posicionAhora(), t, corriendoRef.current && !pegadoRef.current && !correRef.current);
       if (eventosCrono.length) alEventosCronoRef.current(eventosCrono);
 
+      // Corriendo no se manda nada a ningún aparato
+      if (correRef.current) return;
       const rodillo = rodilloAnt.tieneControl ? rodilloAnt : sensores.ftms;
       if (!rodillo.tieneControl) {
         // Sin conexión (p. ej. el iPad se quedó colgado unos segundos y el rodillo se reconectó):
@@ -1138,7 +1168,7 @@ export default function App() {
   // pegados a él.
   const soltadoRef = useRef(false);
   useEffect(() => {
-    if (!enRecorrido || juntosCon || soltadoRef.current || !salida.miUid || salida.quedada) return;
+    if (!enRecorrido || corre || juntosCon || soltadoRef.current || !salida.miUid || salida.quedada) return;
     if (salida.ciclistas.some((c) => c.uid !== salida.miUid && c.juntos === salida.miUid)) setJuntosCon(salida.miUid);
   }, [enRecorrido, juntosCon, salida.ciclistas, salida.miUid]);
   useEffect(() => {
@@ -1147,8 +1177,8 @@ export default function App() {
     soltadoRef.current = false;
   }, [enRecorrido]);
   const miembrosJuntos =
-    juntosCon && salida.estado === 'dentro'
-      ? salida.ciclistas.filter((c) => (c.uid === salida.miUid ? true : c.juntos === juntosCon))
+    juntosCon && !corre && salida.estado === 'dentro'
+      ? salida.ciclistas.filter((c) => (c.uid === salida.miUid ? true : c.juntos === juntosCon && !c.corre))
       : [];
   // Sin el amigo que da nombre al grupo (se ha soltado o se ha ido) no hay grupo
   const grupoActivo = !!juntosCon && miembrosJuntos.some((c) => c.uid === juntosCon) && miembrosJuntos.length > 1;
@@ -1167,11 +1197,13 @@ export default function App() {
   const presentes = enRecorrido && salida.estado === 'dentro' ? salida.ciclistas : [];
   const hayOtros = presentes.some((c) => c.uid !== salida.miUid);
   const enQuedada = !!quedada && hayOtros;
+  const hayOtrosRef = useRef(false);
+  hayOtrosRef.current = hayOtros;
   const soyAnfitrion = !!quedada && quedada.anfitrion === salida.miUid;
   const [sueltoQuedada, setSueltoQuedada] = useState(false);
   sueltoQuedadaRef.current = enQuedada && sueltoQuedada;
-  const juntosQuedada = enQuedada && quedada!.modo === 'juntos' && !sueltoQuedada;
-  const miembrosQuedada = juntosQuedada ? presentes.filter((c) => c.uid === salida.miUid || !c.suelto) : [];
+  const juntosQuedada = enQuedada && quedada!.modo === 'juntos' && !sueltoQuedada && !corre;
+  const miembrosQuedada = juntosQuedada ? presentes.filter((c) => c.uid === salida.miUid || (!c.suelto && !c.corre)) : [];
   // Quién tira: el de más `vp` (todos lo calculan con los mismos datos publicados, así que coinciden)
   const liderQuedada =
     miembrosQuedada.length > 1
@@ -1285,7 +1317,7 @@ export default function App() {
     }
     if (t === vaVistoRef.current || !q.va) return;
     vaVistoRef.current = t;
-    if (q.anfitrion === salida.miUid || sueltoQuedada || q.va.c === circuitoId || !CIRCUITOS.some((c) => c.id === q.va!.c)) return;
+    if (q.anfitrion === salida.miUid || sueltoQuedada || corre || q.va.c === circuitoId || !CIRCUITOS.some((c) => c.id === q.va!.c)) return;
     esperoAnfitrionRef.current = { uid: q.anfitrion, hasta: Date.now() + 30000 };
     // Donde estará él ahora (con lo que ha avanzado desde que lo anunció)
     const pasado = Math.max(0, Math.min(10, (Date.now() - q.va.t) / 1000));
@@ -1321,7 +1353,7 @@ export default function App() {
       if (q.modo === 'juntos') {
         // Reagrupados: todos al punto que marcó el anfitrión (el de cabeza) y nadie suelto
         setSueltoQuedada(false);
-        if (q.s > 0) ponerEnPunto(q.s);
+        if (q.s > 0 && !corre) ponerEnPunto(q.s);
         if (antes.modo === 'libre' || q.s > 0) setAvisoQuedada(`🤝 ¡Reagrupados! Todos juntos otra vez (${q.nombre})`);
       } else setAvisoQuedada(`🏁 ¡Carrera libre! Lo ha soltado ${q.nombre}: cada uno con sus vatios y a rueda`);
     } else if (q.suministros !== antes.suministros)
@@ -1366,7 +1398,7 @@ export default function App() {
       uid: c.uid,
       nombre: c.nombre,
       nivel: typeof c.nivel === 'number' ? c.nivel : undefined,
-      avatar: salida.avatares[c.uid] ?? avatarPorDefecto(c.uid),
+      avatar: c.corre ? { ...(salida.avatares[c.uid] ?? avatarPorDefecto(c.uid)), corre: true } : (salida.avatares[c.uid] ?? avatarPorDefecto(c.uid)),
       distancia: c.distancia ?? 0,
       velocidad: c.velocidad ?? 0,
       // Sin cadencia (rodillo que no la mide, p. ej. Van Rysel D100) se anima a 85 rpm mientras dé vatios
@@ -1529,7 +1561,7 @@ export default function App() {
         // Sin sesiones se publica 0 (p. ej. quien borra su única sesión de prueba), pero solo con la
         // nube ya sincronizada: un navegador que perdió lo guardado no debe dejar su ranking a cero
         if (cancelado || !usuario || cuentaDuena() !== usuario.uid) return;
-        if (t.sesiones > 0 || sync.tipo === 'ok') return publicarTotales(nombreVisible, t);
+        if (t.sesiones > 0 || t.correr > 0 || sync.tipo === 'ok') return publicarTotales(nombreVisible, t);
       })
       .catch(() => undefined); // sin conexión o sin las reglas nuevas: se intenta la próxima vez
     return () => {
@@ -1900,7 +1932,7 @@ export default function App() {
     setJuntosCon(modo === 'juntos' ? uid : null);
     // «Su entreno»: hago su mismo entreno, en el mismo punto y enganchado al suyo
     const amigo = conectados.ciclistas.find((c) => c.uid === uid);
-    setSiguiendo(modo === 'entreno' ? { uid, nombre: amigo?.nombre ?? 'tu amigo' } : null);
+    setSiguiendo(modo === 'entreno' && !corre ? { uid, nombre: amigo?.nombre ?? 'tu amigo' } : null);
   };
 
   // ---- Cambiar de circuito sobre la marcha (al cruzar la meta) ----
@@ -2136,6 +2168,10 @@ export default function App() {
   /** «✏️ Modificar antes de empezar»: entreno abierto en el editor rápido. */
   const [modificando, setModificando] = useState<Entrenamiento | null>(null);
   const empezarEntreno = (e: Entrenamiento) => {
+    if (corre) {
+      window.alert('Los entrenamientos guiados van por vatios y son para la bici. Para hacer uno, elige «🚴 Bici» arriba, en el inicio.');
+      return;
+    }
     const tramos = desplegar(e.bloques);
     trazaRef.current = [];
     mantenerPantallaEncendida();
@@ -2325,7 +2361,8 @@ export default function App() {
       trazaRef.current = [];
       apuntarEnSesion(entreno);
       setEntrenoActivo({ entreno, tramos, total: duracionTotal(tramos), inicioS: inicio });
-      setIntensidad(e.int);
+      // Cada uno lleva su propia intensidad: al unirme empiezo al 100 % (la de él no me afecta)
+      setIntensidad(100);
       seguirDesdeRef.current = true;
       setAvisoQuedada(`🏋️ Entreno de ${siguiendo.nombre}: «${entreno.nombre}», a la vez y a tu FTP`);
       return;
@@ -2333,27 +2370,8 @@ export default function App() {
     seguirDesdeRef.current = true;
     // Mismo entreno: si nos hemos separado más de 2 s (pausa, bloque saltado…), me engancho otra vez
     if (Math.abs(ahora - a.inicioS - posL) > 2) setEntrenoActivo({ ...a, inicioS: Math.round(ahora - posL) });
-    if (intensidad !== e.int) setIntensidad(e.int);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siguiendo, enRecorrido, entrenoLider, grabacion.segundos, relojSeguir]);
-
-  // Alguien que hace mi entreno cambia la intensidad: se aplica a mí (y, al publicarla, a todos)
-  const intensidadVistaRef = useRef<number | null>(null);
-  useEffect(() => {
-    intensidadVistaRef.current = null;
-    if (!enRecorrido || salida.estado !== 'dentro') return;
-    return salida.escucharIntensidad((x) => {
-      const antes = intensidadVistaRef.current;
-      intensidadVistaRef.current = x?.t ?? 0;
-      // La que ya estaba al entrar no cuenta
-      if (antes === null || !x || x.t === antes || x.para !== salida.miUid || x.uid === salida.miUid) return;
-      if (!entrenoActivoRef.current) return;
-      setIntensidad(x.v);
-      const quien = salida.ciclistas.find((c) => c.uid === x.uid)?.nombre ?? 'Un compañero';
-      setAvisoQuedada(`💪 ${quien} ha puesto la intensidad al ${x.v} %`);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enRecorrido, salida.estado, salida.miUid]);
 
   // Publicar mi entreno en la sala (para que se unan a él): al cambiar algo y cada 30 s
   const publicadoRef = useRef<{ clave: string; pos: number; t: number } | null>(null);
@@ -2387,6 +2405,52 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enRecorrido, salida.estado, entrenoActivo, grabacion.segundos, grabacion.corriendo, intensidad, relojSeguir]);
 
+  // ---- 🤖 Bots del anfitrión ----
+  // Si voy con alguien (hago su entreno, «siempre juntos» o la quedada que lleva él), veo sus bots y no
+  // pongo los míos, hasta que me suelte o se vaya. Si no voy con nadie, publico los míos cada 3 s para
+  // que los vea quien vaya conmigo.
+  const jefeBotsUid = (() => {
+    if (!enRecorrido || salida.estado !== 'dentro') return null;
+    const yo = salida.miUid;
+    const c = siguiendo?.uid ?? juntosCon ?? (juntosQuedada && quedada && quedada.anfitrion !== yo ? quedada.anfitrion : null);
+    return c && c !== yo && presentes.some((p) => p.uid === c) ? c : null;
+  })();
+  const jefeBotsNombre = jefeBotsUid ? (presentes.find((p) => p.uid === jefeBotsUid)?.nombre ?? 'tu amigo') : null;
+  useEffect(() => {
+    if (!jefeBotsUid) return;
+    // Mis bots fuera (las grupetas compartidas de la sala se quedan) y, en su lugar, los suyos
+    botsRef.current = botsRef.current.filter((b) => b.sim || b.lider?.sim);
+    setVersionBots((v) => v + 1);
+    const dejar = salida.escucharBots(jefeBotsUid, (x) => {
+      const remotos = botsDelAnfitrion(
+        botsRef.current.filter((b) => b.remoto),
+        x,
+      );
+      botsRef.current = [...botsRef.current.filter((b) => !b.remoto), ...remotos];
+      setVersionBots((v) => v + 1);
+    });
+    return () => {
+      dejar();
+      botsRef.current = botsRef.current.filter((b) => !b.remoto);
+      setVersionBots((v) => v + 1);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jefeBotsUid, circuitoId]);
+  useEffect(() => {
+    if (!enRecorrido || salida.estado !== 'dentro' || jefeBotsUid) {
+      void salida.publicarBots(null);
+      return;
+    }
+    const publicar = () => {
+      const mios = botsRef.current.filter((b) => !b.sim && !b.lider?.sim && !b.remoto);
+      void salida.publicarBots(mios.length && hayOtrosRef.current ? fichaBotsAnfitrion(mios, botsRef.current) : null);
+    };
+    publicar();
+    const id = setInterval(publicar, 3000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enRecorrido, salida.estado, jefeBotsUid, circuitoId]);
+
   /** Guarda la sesión y vuelve al inicio con el resumen. */
   const terminar = async (escena: EscenaFinal | null = null) => {
     const activo = entrenoActivo;
@@ -2396,6 +2460,7 @@ export default function App() {
     borrarSesionEnCurso();
     if (entreno) {
       entreno.resumen.circuito = circuitoId;
+      if (corre) entreno.resumen.deporte = 'correr';
       if (cambiosCircuitoRef.current.length > 1) entreno.resumen.circuitos = cambiosCircuitoRef.current;
       const vueltas = muestrasDeCortes(entreno.muestras, cortesRef.current);
       if (vueltas.length) entreno.resumen.vueltas = vueltas;
@@ -2461,6 +2526,7 @@ export default function App() {
       entrenosCompletados: completados,
       segundosConAmigo,
       anteriores,
+      corre,
     });
     // Huella del análisis de pulso, para compararla con la próxima vez que se haga lo mismo
     const huella = analizarFc(entreno.muestras, entreno.resumen.bloques, anteriores)?.huella;
@@ -2566,7 +2632,10 @@ export default function App() {
   const sinHttps = typeof window !== 'undefined' && !window.isSecureContext;
   const hayErg = sensores.ftms.tieneControl || rodilloAnt.tieneControl;
 
-  const tarjetas: { fuente: Fuente; titulo: string; detalle: string }[] = [
+  const tarjetas: { fuente: Fuente; titulo: string; detalle: string }[] = corre ? [
+    { fuente: 'cinta', titulo: 'Cinta de correr', detalle: 'Cintas con Bluetooth FTMS (las que van con Zwift, Kinomap o MyWhoosh). Cierra antes la app de la cinta' },
+    { fuente: 'hr', titulo: 'Pulsómetro', detalle: 'Heart Rate · servicio 0x180D' },
+  ] : [
     { fuente: 'ftms', titulo: 'Rodillo inteligente', detalle: 'FTMS o Tacx FE-C (Flow, Vortex, Neo…)' },
     { fuente: 'pm', titulo: 'Potenciómetro', detalle: 'Pedales o bielas con potencia (Favero, Garmin…): dan vatios y cadencia' },
     // Los pedales con potenciómetro no salen aquí (no se anuncian como sensor de cadencia): van en «Potenciómetro»
@@ -2575,6 +2644,8 @@ export default function App() {
   ];
 
   const volver = () => setPantalla('inicio');
+  // Corriendo, el mismo personaje sin bici
+  const avatarRecorrido = useMemo(() => (corre ? { ...perfil.avatar, corre: true } : perfil.avatar), [perfil.avatar, corre]);
 
   // ---- RideCoins: saldo (lo ganado en el historial menos lo gastado), tienda y nutrición ----
   const [ganadas, setGanadas] = useState(0);
@@ -2667,6 +2738,14 @@ export default function App() {
     if (!e || saldo < e.precio) return;
     const p = perfilRef.current;
     cambiarPerfil({ ...p, avatar: { ...p.avatar, ...ponerEquipacion(id) }, despensa: comprarEquipacion(p.despensa, id) });
+  };
+  /** Ropa y zapatillas de correr: se compran (si hace falta) y se ponen. */
+  const comprarCorrerRef = useRef((_id: string) => {});
+  comprarCorrerRef.current = (id: string) => {
+    const prenda = prendaCorrer(id);
+    const p = perfilRef.current;
+    if (!prenda || (!tieneCorrer(p.despensa, id) && saldo < prenda.precio)) return;
+    cambiarPerfil({ ...p, avatar: { ...p.avatar, ...ponerCorrer(p.avatar, id) }, despensa: comprarCorrer(p.despensa, id) });
   };
   // Lo que ya se llevaba antes de existir la tienda se regala (sin gastar RideCoins). Con cuenta,
   // después de sincronizar: antes, el perfil podía ser el de por defecto (navegador sin datos)
@@ -2851,7 +2930,16 @@ export default function App() {
               ☁️ Recuperando tus datos de la nube…
             </p>
           )}
-          {verAsistente && numSesiones === 0 && !enRecorrido && (!usuario || sync.tipo === 'ok' || sync.tipo === 'error') && (
+          {/* El único sitio donde se elige deporte: dispositivos, ropa y vestuario lo siguen */}
+          <div className="selector-deporte" role="group" aria-label="¿Bici o correr?">
+            <button className={corre ? '' : 'activo'} aria-pressed={!corre} onClick={() => setDeporte('bici')}>
+              🚴 Bici
+            </button>
+            <button className={corre ? 'activo' : ''} aria-pressed={corre} onClick={() => setDeporte('correr')}>
+              🏃 Correr
+            </button>
+          </div>
+          {verAsistente && !corre && numSesiones === 0 && !enRecorrido && (!usuario || sync.tipo === 'ok' || sync.tipo === 'error') && (
             <AsistenteInicio
               conexiones={
                 <div className="rejilla-conexion">
@@ -2900,13 +2988,13 @@ export default function App() {
                 {enRecorrido ? (
                   <div className="vista-previa-avatar pequena" />
                 ) : (
-                  <VistaPreviaAvatar avatar={perfil.avatar} className="pequena" />
+                  <VistaPreviaAvatar avatar={avatarRecorrido} className="pequena" />
                 )}
               </Suspense>
               <div className="tarjeta-ciclista-datos">
-                <h2>Tu ciclista</h2>
+                <h2>{corre ? 'Tu corredor' : 'Tu ciclista'}</h2>
                 <p className="detalle">
-                  FTP {perfil.ftp} W · {perfil.pesoKg} kg
+                  {corre ? '' : `FTP ${perfil.ftp} W · `}{perfil.pesoKg} kg
                 </p>
                 <button className="boton-principal" onClick={() => setPantalla('avatar')}>
                   Personalizar
@@ -2944,23 +3032,24 @@ export default function App() {
           <div className="fila-ayuda-inicio">{!verAsistente && <Ayuda clave="inicio" />}</div>
           <section className="acciones-principales">
             <button className="accion accion-libre" onClick={rodarLibre}>
-              <span className="accion-icono" aria-hidden>🏞️</span>
-              <strong>Rodar libre</strong>
+              <span className="accion-icono" aria-hidden>{corre ? '🏃' : '🏞️'}</span>
+              <strong>{corre ? 'Correr libre' : 'Rodar libre'}</strong>
               <span>
-                {circuitoPorId(circuitoId).nombre}, {longitudDe(circuitoPorId(circuitoId)) / 1000} km: el rodillo se endurece
-                con las subidas
+                {circuitoPorId(circuitoId).nombre}, {longitudDe(circuitoPorId(circuitoId)) / 1000} km:{' '}
+                {corre ? 'corres a la velocidad que marque tu cinta' : 'el rodillo se endurece con las subidas'}
               </span>
             </button>
-            <button className="accion accion-entrenos" onClick={() => setPantalla('entrenamientos')}>
+            {/* Los entrenos guiados van por vatios: solo en bici */}
+            {!corre && <button className="accion accion-entrenos" onClick={() => setPantalla('entrenamientos')}>
               <span className="accion-icono" aria-hidden>📈</span>
               <strong>Entrenamientos</strong>
               <span>Sesiones guiadas en modo ERG por categorías</span>
-            </button>
-            <button className="accion accion-crear" onClick={() => setPantalla('crear')}>
+            </button>}
+            {!corre && <button className="accion accion-crear" onClick={() => setPantalla('crear')}>
               <span className="accion-icono" aria-hidden>✏️</span>
               <strong>Crea tus entrenamientos</strong>
               <span>Diseña tus propias series</span>
-            </button>
+            </button>}
             <button className="accion accion-tienda" onClick={() => setPantalla('tienda')}>
               <span className="accion-icono" aria-hidden><Moneda /></span>
               <strong>Tienda · {saldo.toLocaleString('es-ES')} RideCoins</strong>
@@ -2999,7 +3088,7 @@ export default function App() {
                     checked={demoVatios !== null}
                     onChange={(e) => setDemoVatios(e.target.checked ? 180 : null)}
                   />
-                  Modo demostración (sin rodillo)
+                  Modo demostración (sin {corre ? 'cinta' : 'rodillo'})
                 </label>
               )}
             </div>
@@ -3020,7 +3109,7 @@ export default function App() {
                 />
               ))}
             </div>
-            {usbDisponible() && (
+            {usbDisponible() && !corre && (
               <div className="rejilla-conexion">
                 <TarjetaConexion
                   titulo="Rodillo ANT+ (adaptador USB)"
@@ -3038,7 +3127,7 @@ export default function App() {
                 />
               </div>
             )}
-            <div className="cambios-virtuales">
+            {!corre && <div className="cambios-virtuales">
               <label className="casilla">
                 <input
                   type="checkbox"
@@ -3077,16 +3166,16 @@ export default function App() {
                   necesitan un rodillo inteligente que mida la cadencia; en los entrenamientos ERG no hacen nada.
                 </p>
               )}
-            </div>
+            </div>}
             <div className="rejilla-metricas compacta">
-              <Metrica
+              {!corre && <Metrica
                 etiqueta="Vatios"
                 valor={potencia.valor}
                 unidad="W"
                 fuente={potencia.valor !== undefined ? potencia.fuente : undefined}
                 estimada={esEstimada}
-              />
-              <Metrica etiqueta="Cadencia" valor={cadencia.valor} unidad="rpm" fuente={cadencia.fuente} />
+              />}
+              {!corre && <Metrica etiqueta="Cadencia" valor={cadencia.valor} unidad="rpm" fuente={cadencia.fuente} />}
               <Metrica etiqueta="Velocidad" valor={velocidad.valor} unidad="km/h" decimales={1} fuente={velocidad.fuente} />
               <Metrica etiqueta="Pulso" valor={pulso.valor} unidad="ppm" fuente={pulso.fuente} />
             </div>
@@ -3105,6 +3194,8 @@ export default function App() {
           saldo={saldo}
           onComprarMaterial={(id, avatar) => comprarMaterialRef.current(id, avatar)}
           onComprarEquipacion={(id) => comprarEquipacionRef.current(id)}
+          onComprarCorrer={(id) => comprarCorrerRef.current(id)}
+          corre={corre}
           graficosNuevos={graficos === 'nuevos'}
           nombre={nombreVisible}
         />
@@ -3133,6 +3224,10 @@ export default function App() {
             }
             if (!window.confirm(`¿Comprar ${m.nombre} por ${m.precio} RideCoins? Te lo pones ya y es tuyo para siempre.`)) return;
             comprarMaterialRef.current(m.id, poner);
+          }}
+          onCorrer={(p) => {
+            if (!tieneCorrer(perfil.despensa, p.id) && !window.confirm(`¿Comprar ${p.nombre} por ${p.precio} RideCoins? Te lo pones ya y es tuyo para siempre.`)) return;
+            comprarCorrerRef.current(p.id);
           }}
           onEquipacion={(e) => {
             if (tieneEquipacion(perfil.despensa, e.id)) {
@@ -3406,7 +3501,8 @@ export default function App() {
                   }
                 : null
             }
-            avatar={perfil.avatar}
+            avatar={avatarRecorrido}
+            corre={corre}
             calidad={calidad}
             graficos={graficos}
             leerYo={() => ({
@@ -3429,17 +3525,9 @@ export default function App() {
               ...otrosCiclistas,
               ...botsRef.current.map((b) => ({
                 uid: b.id,
-                nombre: b.estrella
-                  ? ESTRELLAS[b.estrella.id].nombre
-                  : b.lider || b.acompana
-                    ? ''
-                    : b.triatlon
-                      ? `🏊 ${b.vatios} W`
-                      : b.grupo
-                        ? `🚴 Grupeta ${b.vatios} W`
-                        : `🤖 ${b.vatios} W`,
+                nombre: nombreBot(b),
                 // El último del grupo de triatlón lleva el cartel con la distancia
-                cartelDistancia: !!b.triatlon && !!b.lider && !botsRef.current.some((o) => o.lider === b.lider && (o.retraso ?? 0) > (b.retraso ?? 0)),
+                cartelDistancia: cartelBot(b, botsRef.current),
                 carril: b.carril,
                 avatar: b.avatar,
                 distancia: b.s,
@@ -3454,7 +3542,7 @@ export default function App() {
               // Cada grupeta aparece una vez (por su líder), con su id de grupo
               lista: [
                 ...botsRef.current
-                  .filter((b) => !b.lider && !b.acompana)
+                  .filter((b) => !b.lider && !b.acompana && !b.remoto)
                   .map((b) => ({
                     id: b.grupo ?? b.id,
                     vatios: b.vatios,
@@ -3486,6 +3574,7 @@ export default function App() {
                 puesta: botsRef.current.some((b) => b.estrella?.id === id),
               })),
               onEstrella: alternarEstrella,
+              bloqueados: jefeBotsNombre,
             }}
             segmentos={{
               activos: tramosActivos,
@@ -3577,7 +3666,7 @@ export default function App() {
               onEnviarAudio: salida.enviarAudio,
             }}
             rodilloControlado={hayErg}
-            demo={usarDemo ? { vatios: demoVatios!, onCambiar: setDemoVatios } : null}
+            demo={usarDemo ? (corre ? { vatios: demoKmh, onCambiar: setDemoKmh } : { vatios: demoVatios!, onCambiar: setDemoVatios }) : null}
             sensores={{
               lista: tarjetas.map(({ fuente, titulo, detalle }) => ({
                 fuente,
@@ -3591,7 +3680,7 @@ export default function App() {
               onDesconectar: (f) => sensores[f as Fuente].desconectar(),
             }}
             marcha={
-              cambiosVirtuales
+              cambiosVirtuales && !corre
                 ? {
                     n: marcha,
                     total: MARCHAS.length,
@@ -3622,10 +3711,8 @@ export default function App() {
                     erg: hayErg,
                     intensidad,
                     onIntensidad: (delta: number) => {
-                      const v = Math.max(50, Math.min(150, intensidad + delta));
-                      // Con el entreno de un amigo: se la cambio a él (y así a todo el grupo)
-                      if (siguiendo) void salida.pedirIntensidad(siguiendo.uid, v);
-                      setIntensidad(v);
+                      // Solo para mí: aunque haga el entreno de un amigo, a él no le cambia
+                      setIntensidad(Math.max(50, Math.min(150, intensidad + delta)));
                     },
                     onBloqueAtras: bloqueAtras,
                     calentamientoS: finCalentamiento(entrenoActivo.tramos),

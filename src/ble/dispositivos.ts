@@ -5,6 +5,7 @@
 import { EventosSensor, SensorBle, esIos, mensajeError } from './SensorBle';
 import {
   CalculadoraRevoluciones,
+  DatosCinta,
   DatosRodillo,
   RangoPotencia,
   RespuestaCP,
@@ -15,12 +16,17 @@ import {
   parsearPulso,
   parsearRangoPotencia,
   parsearRespuestaCP,
+  parsearRsc,
+  parsearTreadmillData,
 } from './parsers';
 
 // UUID de 16 bits de los servicios y características (asignados por Bluetooth SIG)
 export const UUID = {
   FTMS: 0x1826,
   INDOOR_BIKE_DATA: 0x2ad2,
+  TREADMILL_DATA: 0x2acd,
+  RSC: 0x1814,
+  RSC_MEASUREMENT: 0x2a53,
   SUPPORTED_POWER_RANGE: 0x2ad8,
   FTMS_CONTROL_POINT: 0x2ad9,
   CYCLING_POWER: 0x1818,
@@ -463,5 +469,53 @@ export class Pulsometro extends SensorBle {
       const ppm = parsearPulso(dv);
       if (ppm) this.onPulso(ppm);
     });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Cinta de correr
+// ---------------------------------------------------------------------------
+
+/**
+ * Cinta de correr: solo se LEE su velocidad. A propósito no se le manda ninguna orden (ni velocidad ni
+ * inclinación): con alguien corriendo encima, quien la mueve es la persona con los botones de la cinta.
+ * Vale con FTMS (el estándar que usan Zwift, Kinomap o MyWhoosh) o, si no lo tiene, con «Running Speed and
+ * Cadence», que también dan los sensores de zapatilla.
+ */
+export class CintaCorrer extends SensorBle {
+  constructor(
+    eventos: EventosSensor,
+    private readonly onDatos: (d: DatosCinta) => void,
+  ) {
+    super('Cinta de correr', UUID.FTMS, eventos);
+  }
+
+  protected get claveRecuerdo() {
+    return 'cinta';
+  }
+
+  protected opcionesBusqueda(): RequestDeviceOptions {
+    return { filters: [{ services: [UUID.FTMS] }, { services: [UUID.RSC] }], optionalServices: [UUID.FTMS, UUID.RSC] };
+  }
+
+  protected async configurar(server: BluetoothRemoteGATTServer) {
+    const ftms = await server.getPrimaryService(UUID.FTMS).catch(() => null);
+    const datos = await ftms?.getCharacteristic(UUID.TREADMILL_DATA).catch(() => null);
+    if (datos) {
+      // Las cintas que mandan mucho reparten los datos en dos paquetes: el que no trae velocidad no la borra
+      await this.suscribir(datos, (dv) => this.onDatos(parsearTreadmillData(dv)));
+      this.eventos.onLog('Cinta: velocidad por FTMS (solo lectura)', 'ok');
+      return;
+    }
+    const rsc = await server.getPrimaryService(UUID.RSC).catch(() => null);
+    const medida = await rsc?.getCharacteristic(UUID.RSC_MEASUREMENT).catch(() => null);
+    if (!medida)
+      throw new Error(
+        ftms
+          ? 'Ese aparato no es una cinta (¿es un rodillo o una elíptica?).'
+          : 'Esta cinta no da la velocidad por el Bluetooth estándar (FTMS). Si hay otra app conectada a ella, ciérrala y prueba otra vez.',
+      );
+    await this.suscribir(medida, (dv) => this.onDatos(parsearRsc(dv)));
+    this.eventos.onLog('Cinta: velocidad por Running Speed and Cadence (solo lectura)', 'ok');
   }
 }

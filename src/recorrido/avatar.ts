@@ -3,6 +3,7 @@
  * El avatar se comparte con los demás en la salida en grupo; el peso no
  * (solo se usa para calcular la velocidad virtual).
  */
+import { normalizarAtuendo, type Atuendo } from './ropaCorrer';
 import { normalizarDespensa, type Despensa } from '../entrenamiento/ridecoins';
 
 export type ModeloBici = 'ruta' | 'aero' | 'escaladora' | 'cabra';
@@ -20,6 +21,10 @@ export interface Avatar {
   especie?: 'beluga' | 'ogro';
   equipacion?: string;
   cascoNuevo?: 'aeroRuta';
+  /** Ropa y zapatillas de correr (ropaCorrer.ts); sin él, lo básico con los colores del maillot. */
+  atuendo?: Atuendo;
+  /** Corre en la cinta: sin bici ni casco. No se guarda en el perfil, lo pone la app al dibujar. */
+  corre?: boolean;
   maillot: string; // colores en formato #rrggbb
   franja: string;
   culotte: string;
@@ -206,6 +211,7 @@ export function normalizarAvatar(a: unknown): Avatar | null {
     ...(o.especie === 'beluga' || o.especie === 'ogro' ? { especie: o.especie } : {}),
     ...(typeof o.equipacion === 'string' && /^[a-zA-Z0-9]{1,30}$/.test(o.equipacion) ? { equipacion: o.equipacion } : {}),
     ...(o.cascoNuevo === 'aeroRuta' ? { cascoNuevo: 'aeroRuta' as const } : {}),
+    ...(normalizarAtuendo(o.atuendo) ? { atuendo: normalizarAtuendo(o.atuendo) } : {}),
   };
 }
 

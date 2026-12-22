@@ -178,10 +178,15 @@ export abstract class SensorBle {
     return { filters: [{ services: [this.servicio] }] };
   }
 
+  /** Con qué nombre se recuerda el último aparato (la cinta y el rodillo comparten servicio). */
+  protected get claveRecuerdo(): string {
+    return String(this.servicio);
+  }
+
   /** Nombre del último aparato conectado de este tipo (se guarda en el navegador). */
   get recordado(): string | null {
     try {
-      return localStorage.getItem(`rodillos.aparato.${this.servicio}`);
+      return localStorage.getItem(`rodillos.aparato.${this.claveRecuerdo}`);
     } catch {
       return null;
     }
@@ -190,7 +195,7 @@ export abstract class SensorBle {
   private recordar(nombre: string | undefined) {
     if (!nombre) return;
     try {
-      localStorage.setItem(`rodillos.aparato.${this.servicio}`, nombre);
+      localStorage.setItem(`rodillos.aparato.${this.claveRecuerdo}`, nombre);
     } catch {
       // sin almacenamiento: no pasa nada
     }

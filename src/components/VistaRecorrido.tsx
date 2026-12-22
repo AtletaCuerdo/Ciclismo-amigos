@@ -41,6 +41,7 @@ import { EMOJIS } from '../multijugador/useSalida';
 import type { Mensaje } from '../multijugador/useSalida';
 import { GraficaEntrenamiento, colorZona } from './GraficaEntrenamiento';
 import { formatearTiempo } from './Metrica';
+import { ritmo } from '../entrenamiento/tipos';
 import { mantenerPantallaEncendida } from '../pantallaEncendida';
 import { TarjetaConexion, type InfoConexion } from './TarjetaConexion';
 import { conNivel } from '../entrenamiento/nivelPublico';
@@ -61,6 +62,8 @@ export interface DatosHud extends DatosYo {
 
 interface Props {
   avatar: Avatar;
+  /** Corriendo en la cinta: ritmo en vez de vatios y sin lo que es solo de bici. */
+  corre?: boolean;
   calidad: Calidad;
   /** Gráficos clásicos o nuevos (Taller 3D); si los nuevos fallan, se pasa solo a los clásicos. */
   graficos?: Graficos;
@@ -114,6 +117,8 @@ interface Props {
     /** Pogačar y Sanders: un toque los pone y otro los quita. */
     estrellas: { id: 'pogacar' | 'sanders'; boton: string; puesta: boolean }[];
     onEstrella: (id: 'pogacar' | 'sanders') => void;
+    /** Voy con alguien (su entreno, «siempre juntos» o su quedada): los bots los pone él (su nombre). */
+    bloqueados?: string | null;
   };
   /** Fantasma de mi mejor vuelta (botón para activarlo). */
   fantasma: {
@@ -521,6 +526,7 @@ export default function VistaRecorrido({
   circuito,
   rodilloControlado,
   demo,
+  corre = false,
   sensores,
   marcha,
   palanca,
@@ -762,7 +768,16 @@ export default function VistaRecorrido({
         <div className="hud-filas">
           {/* Fila principal: lo que se mira pedaleando */}
           <div className="hud-fila">
-            <div className="hud-dato potencia">
+            {corre && (
+              <div className="hud-dato potencia">
+                <span className="hud-valor">
+                  {ritmo(yo.velocidad)}
+                  <small> /km</small>
+                </span>
+                <span className="hud-etiqueta">{demo ? 'ritmo (simulación)' : 'ritmo'}</span>
+              </div>
+            )}
+            {!corre && <div className="hud-dato potencia">
               <span
                 className="hud-valor"
                 style={yo.potencia !== undefined && ftp > 0 ? { color: colorZona((yo.potencia / ftp) * 100) } : undefined}
@@ -773,7 +788,7 @@ export default function VistaRecorrido({
               <span className="hud-etiqueta">
                 {demo ? 'vatios (simulación)' : yo.potenciaEstimada ? 'vatios (estimada)' : 'vatios'}
               </span>
-            </div>
+            </div>}
             {yo.rebufo > 0.03 && (
               <div className="hud-rebufo" title="Vas a rueda: el aire te frena menos y el rodillo se suaviza">
                 <span className="hud-rebufo-valor">🌬️ −{Math.round(yo.rebufo * 100)} %</span>
@@ -781,7 +796,7 @@ export default function VistaRecorrido({
               </div>
             )}
             {marcha && <MarchaHud marcha={marcha} />}
-            {palanca && (
+            {palanca && !corre && (
               <div className="hud-palanca" title="Pon aquí la misma posición que la palanca del rodillo">
                 <div className="hud-palanca-mandos">
                   <button
@@ -808,11 +823,11 @@ export default function VistaRecorrido({
                 className="demo-vatios"
                 type="range"
                 min={0}
-                max={450}
-                step={10}
+                max={corre ? 22 : 450}
+                step={corre ? 0.5 : 10}
                 value={demo.vatios}
                 onChange={(e) => demo.onCambiar(Number(e.target.value))}
-                aria-label="Vatios simulados"
+                aria-label={corre ? 'Velocidad simulada' : 'Vatios simulados'}
               />
             )}
             <div className="hud-dato">
@@ -866,7 +881,12 @@ export default function VistaRecorrido({
               </span>
             )}
             <span className="hud-media">
-              <b>{grabacion.potenciaMedia !== undefined ? Math.round(grabacion.potenciaMedia) : '--'} W</b> med.
+              {corre ? (
+                <b>{ritmo(grabacion.velocidadMedia)} /km</b>
+              ) : (
+                <b>{grabacion.potenciaMedia !== undefined ? Math.round(grabacion.potenciaMedia) : '--'} W</b>
+              )}{' '}
+              med.
             </span>
             {grabacion.cadenciaMedia !== undefined && (
               <span className="hud-media">
@@ -917,7 +937,7 @@ export default function VistaRecorrido({
           </button>
           <div className={`hud-botones-extra ${masAbierto ? 'abierto' : ''}`}>
           {radio && <MenuRadio radio={radio} />}
-          <div className="menu-bots-ancla" ref={anclaBotsRef}>
+          {!corre && <div className="menu-bots-ancla" ref={anclaBotsRef}>
             <button
               className={`boton-secundario ${bots.lista.length ? 'activo' : ''}`}
               onClick={() => setMenuBots((m) => !m)}
@@ -925,7 +945,21 @@ export default function VistaRecorrido({
             >
               🤖 Bots{bots.lista.length ? ` (${bots.lista.length})` : ''}
             </button>
-            {menuBots && (
+            {menuBots && bots.bloqueados && (
+              <div className="hud menu-bots">
+                <div className="menu-bots-cabecera">
+                  <strong>🤖 Los bots los pone {bots.bloqueados}</strong>
+                  <button className="chat-cerrar" onClick={() => setMenuBots(false)} aria-label="Cerrar el menú de bots">
+                    ✕
+                  </button>
+                </div>
+                <small>
+                  Mientras vas con {bots.bloqueados}, ves sus bots (Pogačar, Sanders, grupetas…) y no puedes poner los tuyos. Cuando te
+                  sueltes o se vaya, vuelves a poder.
+                </small>
+              </div>
+            )}
+            {menuBots && !bots.bloqueados && (
               <div className="hud menu-bots">
                 <div className="menu-bots-cabecera">
                   <strong>🤝 Acompañantes a tu ritmo (3 ciclistas)</strong>
@@ -1074,8 +1108,8 @@ export default function VistaRecorrido({
                 )}
               </div>
             )}
-          </div>
-          <button
+          </div>}
+          {!corre && <button
             className={`boton-secundario boton-fantasma ${fantasma.activo ? 'activo' : ''}`}
             onClick={fantasma.onAlternar}
             disabled={!fantasma.disponible}
@@ -1093,7 +1127,7 @@ export default function VistaRecorrido({
                 : fantasma.diferencia === null
                   ? 'Fantasma'
                   : `${fantasma.diferencia > 0 ? '+' : '−'}${textoTiempo(Math.abs(fantasma.diferencia))}`}
-          </button>
+          </button>}
           <button className="boton-secundario" onClick={siguienteVista} title="Cambiar la cámara: detrás, de lado o desde arriba">
             🎥 {VISTAS.find((x) => x.id === vista)!.nombre}
           </button>
@@ -1141,7 +1175,7 @@ export default function VistaRecorrido({
           >
             🔌 Sensores
           </button>
-          {!entreno && (
+          {!entreno && !corre && (
             <button className="boton-secundario" onClick={() => setEligiendo(true)} title="Hacer un entrenamiento guiado sin salir">
               📋 Entreno
             </button>
@@ -1150,7 +1184,7 @@ export default function VistaRecorrido({
             Salir
           </button>
           </div>
-          <div className="menu-bots-ancla">
+          {!corre && <div className="menu-bots-ancla">
             <button
               className={`boton-secundario ${nutricion.efecto ? 'activo' : ''}`}
               onClick={() => setMenuNutricion((m) => !m)}
@@ -1205,7 +1239,7 @@ export default function VistaRecorrido({
                 )}
               </div>
             )}
-          </div>
+          </div>}
           {grabacion.hayDatos && (
             <button className="boton-principal boton-finalizar" onClick={() => setFinalizando('elegir')}>
               Terminar
@@ -1352,7 +1386,7 @@ export default function VistaRecorrido({
                   📊 Finalizar y ver estadísticas
                 </button>
                 <button className="boton-secundario" onClick={() => setFinalizando(null)}>
-                  Seguir rodando
+                  {corre ? 'Seguir corriendo' : 'Seguir rodando'}
                 </button>
               </div>
             </>
@@ -1514,7 +1548,7 @@ export default function VistaRecorrido({
 
       {!grabacion.corriendo && !cargando && (
         <div className="recorrido-aviso">
-          {grabacion.hayDatos ? 'En pausa' : 'Pulsa «Empezar» y pedalea para avanzar'}
+          {grabacion.hayDatos ? 'En pausa' : `Pulsa «Empezar» y ${corre ? 'corre' : 'pedalea'} para avanzar`}
         </div>
       )}
 

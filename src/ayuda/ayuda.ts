@@ -16,7 +16,8 @@ export const AYUDAS = {
     titulo: '🏠 Bienvenido a RideCrew',
     intro: 'Desde aquí empieza todo: conecta tu rodillo y elige cómo quieres rodar.',
     puntos: [
-      '🔌 Abajo, en «Dispositivos», conecta el rodillo, el pulsómetro y los sensores por Bluetooth (en iPhone/iPad, con Bluefy).',
+      '🚴🏃 Arriba, elige «Bici» o «Correr»: lo demás (aparatos, ropa y recorrido) cambia solo.',
+      '🔌 Abajo, en «Dispositivos», conecta el rodillo o la cinta, el pulsómetro y los sensores por Bluetooth (en iPhone/iPad, con Bluefy).',
       '🏞️ «Rodar libre»: recorrido 3D en el que el rodillo se endurece en las subidas.',
       '📈 «Entrenamientos»: sesiones guiadas en ERG (el rodillo pone los vatios solo).',
       '👥 «Amigos rodando ahora»: únete a quien esté rodando, a su lado, siempre juntos o haciendo su mismo entreno.',
@@ -96,7 +97,7 @@ export const AYUDAS = {
   rankings: {
     titulo: '🏆 Rankings',
     intro: 'Quién suma más en el grupo.',
-    puntos: ['Kilómetros, horas y desnivel de todos.', 'Récords de cada subida y tramo cronometrado de los circuitos.'],
+    puntos: ['Kilómetros en bici y kilómetros corriendo, cada uno en su clasificación.', 'Horas, desnivel y sesiones de bici.', 'Récords de cada subida y tramo cronometrado de los circuitos.'],
   },
   resumenes: {
     titulo: '📊 Resúmenes',
@@ -118,6 +119,7 @@ export const AYUDAS = {
     puntos: [
       'Colores, equipación, casco, bici y ruedas.',
       'La bici, las ruedas y el casco cambian tu velocidad (aerodinámica y peso).',
+      'Para ver tu ropa de correr, elige «🏃 Correr» en el inicio. La ropa y las zapatillas solo cambian tu aspecto: vas a la velocidad de tu cinta.',
       'Lo que tiene 🔒 se compra con RideCoins.',
     ],
   },

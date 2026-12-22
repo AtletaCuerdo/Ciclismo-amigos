@@ -13,6 +13,7 @@ import type { Avatar } from './ciclista/avatar';
 import { biciLejana, simplificada, unirAccesorios } from './ciclista/lejano';
 import { LONGITUD, alturaRamal, direccionEn, esVelodromo, puntoEn } from './mundo';
 import { altitud } from '../recorrido/perfil';
+import { atuendoDe } from '../recorrido/ropaCorrer';
 
 const HUECO = 2.05; // de rueda a rueda (m)
 // En carretera, por el carril derecho; en el velódromo, por abajo (justo encima de la línea roja)
@@ -54,9 +55,11 @@ export class Niveles {
   private finos: THREE.Object3D[] = []; // pelo, cejas, ojos
   private menudos: THREE.Object3D[] = [];
   private nivel = -1;
+  private corre = false;
   private static bicis = new Map<string, THREE.Mesh>();
 
   constructor(c: Ciclista3D, private piezas: THREE.Mesh[], a: Avatar) {
+    this.corre = !!a.corre;
     c.raiz.updateMatrixWorld(true);
     const enHueso = (o: THREE.Object3D) => {
       for (let p = o.parent; p; p = p.parent) if ((p as THREE.Bone).isBone) return true;
@@ -65,7 +68,7 @@ export class Niveles {
     c.raiz.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || !m.visible || m.name === 'bici-lejana') return; // (el gel y lo escondido, ni tocarlo)
-      if (m.userData.jinete) this.cuerpo.push({ m, g: m.geometry }); // beluga
+      if (m.userData.jinete || m.userData.ropaCorrer) this.cuerpo.push({ m, g: m.geometry }); // beluga y ropa de correr
       else if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
         if (m.geometry.index && m.geometry.index.count > 12000) this.cuerpo.push({ m, g: m.geometry });
         else this.finos.push(m);
@@ -80,15 +83,18 @@ export class Niveles {
     });
     const padre = c.raiz.children.find((o) => (o as THREE.Group).isGroup);
     if (!padre) return;
-    this.bici = this.unir(a, padre, 0.045);
-    this.biciMedia = this.unir(a, padre, 0.13);
-    const cuerpo = this.cuerpo.map((x) => x.m as THREE.SkinnedMesh).find((m) => m.isSkinnedMesh);
+    // Corriendo no hay bici (sin esto, saldría la de un ciclista con la misma, que ya está guardada)
+    if (!a.corre) {
+      this.bici = this.unir(a, padre, 0.045);
+      this.biciMedia = this.unir(a, padre, 0.13);
+    }
+    const cuerpo = this.cuerpo.map((x) => x.m as THREE.SkinnedMesh).find((m) => m.isSkinnedMesh && !m.userData.ropaCorrer);
     if (cuerpo && this.sueltas.length) {
       const color = (m: THREE.Mesh) => {
         const mat = m.material as THREE.MeshStandardMaterial;
         return (mat.userData?.uniformes?.uPintura?.value as THREE.Color | undefined) ?? mat.color;
       };
-      const clave = [a.especie === 'ogro' ? 'ogro' : a.sexo, a.cascoModelo, a.casco, a.franja].join('|');
+      const clave = [a.especie === 'ogro' ? 'ogro' : a.sexo, a.corre ? `corre${atuendoDe(a).zapas}` : a.cascoModelo, a.casco, a.franja].join('|');
       const lista = [this.sueltas.filter((x) => !x.casco), this.sueltas];
       this.unidas = lista.map((l, i) => {
         const u = unirAccesorios(clave + i, l.map((x) => x.m), cuerpo, i ? 0.3 : 0.5, color);
@@ -159,7 +165,8 @@ export class Niveles {
     }
     for (const m of this.piezas) if (!this.rigidas.includes(m) && !this.sueltas.some((x) => x.m === m)) m.visible = n === 0;
     if (!unida) for (const m of this.piezas) m.visible = n === 0;
-    for (const o of this.finos) o.visible = n === 0 || (n === 1 && !this.menudos.includes(o));
+    // Corriendo no hay casco que tape la cabeza: el pelo se ve a cualquier distancia
+    for (const o of this.finos) o.visible = n === 0 || ((n === 1 || this.corre) && !this.menudos.includes(o));
     for (const o of this.radios) o.visible = !unida;
   }
 }

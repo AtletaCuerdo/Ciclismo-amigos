@@ -184,7 +184,7 @@ export function textosStrava(e: EntrenoGuardado, nombreEntreno?: string) {
   const r = e.resumen;
   const km = (r.distanciaM / 1000).toFixed(1).replace('.', ',');
   // « · rodillo» al final: TriCoach Entrenos lo usa para reconocer las sesiones de RideCrew
-  const nombre = nombreEntreno ? `${nombreEntreno} · rodillo` : `Rodaje virtual · ${km} km`;
+  const nombre = r.deporte === 'correr' ? `Carrera virtual en cinta · ${km} km` : nombreEntreno ? `${nombreEntreno} · rodillo` : `Rodaje virtual · ${km} km`;
   const descripcion = r.companeros?.length ? 'Beluquedada en RideCrew' : 'Entrenamiento realizado con app RideCrew';
   return { nombre, descripcion };
 }

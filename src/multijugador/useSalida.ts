@@ -35,7 +35,7 @@ async function escribirAvatar(fb: ModuloFirebase, ref: ReturnType<ModuloFirebase
   try {
     await fb.set(ref, avatar);
   } catch {
-    const { especie: _e, equipacion: _q, cascoNuevo: _c, ...clasico } = avatar;
+    const { especie: _e, equipacion: _q, cascoNuevo: _c, atuendo: _a, ...clasico } = avatar;
     try {
       await fb.set(ref, clasico);
     } catch {
@@ -74,13 +74,15 @@ export interface Ciclista {
   suelto?: boolean;
   /** Nombre del entrenamiento que está haciendo (para unirse a él desde «Amigos rodando ahora»). */
   en?: string;
+  /** Corre en la cinta (se le ve corriendo, sin bici). */
+  corre?: boolean;
   t: number; // hora del servidor (ms)
 }
 
 /**
  * «Su entreno»: el entrenamiento que hace un ciclista, para que otro lo haga con él a la vez
  * (`salas/{sala}/entrenos/{uid}`). `pos` es el segundo del entreno en el que iba a la hora `t` (del
- * servidor); si `corre`, sigue avanzando. Cada uno va a su FTP, con la misma intensidad (`int`, %).
+ * servidor); si `corre`, sigue avanzando. Cada uno va a su FTP y con su propia intensidad (`int` es la del que lo publica).
  */
 export interface EntrenoPublicado {
   /** El entrenamiento en JSON (nombre, categoría, bloques…). */
@@ -121,6 +123,7 @@ export interface MisDatos {
   suelto?: boolean;
   /** Nombre del entreno que hago (o nada en rodar libre). */
   en?: string | null;
+  corre?: boolean;
 }
 
 export interface Mensaje {
@@ -238,6 +241,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
       let mandarQuedada = true;
       // Y el nombre del entreno si aún no están pegadas las reglas de «su entreno»
       let mandarEntreno = true;
+      // Y que corre, si aún no está puesta su regla (los demás lo verían en bici)
+      let mandarCorre = true;
       // Construye mi nodo completo (RTDB no admite undefined: se omite)
       const miNodo = () => {
         const d = leerRef.current();
@@ -254,6 +259,7 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
         if (mandarQuedada && d.vp !== undefined) nodo.vp = Math.round(Math.max(0, Math.min(150, d.vp)) * 10) / 10;
         if (mandarQuedada && d.suelto) nodo.suelto = true;
         if (mandarEntreno && d.en) nodo.en = d.en.slice(0, 60);
+        if (mandarCorre && d.corre) nodo.corre = true;
         const nivel = leerMiNivel();
         if (mandarNivel && nivel) nodo.nivel = nivel;
         return nodo;
@@ -265,7 +271,8 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
             return;
           } catch (e) {
             // Primero sin el entreno, luego sin los datos de la quedada y luego sin el nivel (reglas antiguas)
-            if (mandarEntreno) mandarEntreno = false;
+            if (mandarCorre && leerRef.current().corre) mandarCorre = false;
+            else if (mandarEntreno) mandarEntreno = false;
             else if (mandarQuedada) mandarQuedada = false;
             else if (mandarNivel) mandarNivel = false;
             else throw e;
@@ -444,6 +451,12 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     const miAvatarRef = s.fb.ref(s.fb.db, `salas/${s.sala}/avatares/${s.uid}`);
     const miEntrenoRef = s.fb.ref(s.fb.db, `salas/${s.sala}/entrenos/${s.uid}`);
     entrenoPublicado.current = null;
+    const misBotsRef = s.fb.ref(s.fb.db, `salas/${s.sala}/bots/${s.uid}`);
+    if (botsPublicados.current !== null) {
+      botsPublicados.current = null;
+      void s.fb.onDisconnect(misBotsRef).cancel().catch(() => undefined);
+      void s.fb.remove(misBotsRef).catch(() => undefined);
+    }
     void s.fb.onDisconnect(miEntrenoRef).cancel().catch(() => undefined);
     void s.fb.remove(miEntrenoRef).catch(() => undefined);
     try {
@@ -515,30 +528,47 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     }
   };
 
-  /** Intensidad del entreno compartido: cualquiera del grupo la cambia para todos (la aplica `para`, el que lo marca). */
-  const pedirIntensidad = async (para: string, v: number) => {
+  /** Lista de bots publicada en `bots/{yo}` (null: nada publicado). */
+  const botsPublicados = useRef<string | null>(null);
+
+  /**
+   * Bots del anfitrión: publica los míos (la lista solo cuando cambia; las posiciones siempre) para que los
+   * vean los que van conmigo, o los quita (null). Si las reglas aún no lo admiten, solo los veo yo.
+   */
+  const publicarBots = async (b: { def: string; pos: string } | null) => {
     const s = sesion.current;
     if (!s) return false;
+    const ref = s.fb.ref(s.fb.db, `salas/${s.sala}/bots/${s.uid}`);
     try {
-      await s.fb.set(s.fb.ref(s.fb.db, `salas/${s.sala}/intensidad`), {
-        v: Math.round(Math.max(50, Math.min(150, v))),
-        para: para.slice(0, 40),
-        uid: s.uid,
-        t: s.fb.serverTimestamp(),
-      });
+      if (!b) {
+        if (botsPublicados.current !== null) {
+          botsPublicados.current = null;
+          await s.fb.remove(ref);
+        }
+        return true;
+      }
+      if (b.def.length > 20000 || b.pos.length > 4000) return false;
+      if (botsPublicados.current === b.def) await s.fb.update(ref, { pos: b.pos, t: s.fb.serverTimestamp() });
+      else {
+        await s.fb.onDisconnect(ref).remove();
+        await s.fb.set(ref, { def: b.def, pos: b.pos, t: s.fb.serverTimestamp() });
+        botsPublicados.current = b.def;
+      }
       return true;
     } catch {
       return false;
     }
   };
-  const escucharIntensidad = (cb: (x: { v: number; para: string; uid: string; t: number } | null) => void) => {
+
+  /** Escucha los bots que publica `uid` en mi sala (null si no tiene). Devuelve cómo dejar de escuchar. */
+  const escucharBots = (uid: string, cb: (x: { def: string; pos: string; t: number } | null) => void) => {
     const s = sesion.current;
     if (!s) return () => undefined;
     return s.fb.onValue(
-      s.fb.ref(s.fb.db, `salas/${s.sala}/intensidad`),
+      s.fb.ref(s.fb.db, `salas/${s.sala}/bots/${uid}`),
       (snap) => {
         const v = snap.val();
-        cb(v && typeof v.v === 'number' && typeof v.para === 'string' ? { v: v.v, para: v.para, uid: String(v.uid), t: Number(v.t) || 0 } : null);
+        cb(v && typeof v.def === 'string' && typeof v.pos === 'string' ? { def: v.def, pos: v.pos, t: Number(v.t) || 0 } : null);
       },
       () => cb(null),
     );
@@ -727,10 +757,10 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     cambiarQuedada,
     publicarEntreno,
     escucharEntreno,
+    publicarBots,
+    escucharBots,
     pasarMando,
     anunciarCambioCircuito,
-    pedirIntensidad,
-    escucharIntensidad,
     unirse,
     salir,
   };

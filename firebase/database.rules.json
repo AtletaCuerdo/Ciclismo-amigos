@@ -45,6 +45,9 @@
             "en": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
             },
+            "corre": {
+              ".validate": "newData.isBoolean()"
+            },
             "$otro": {
               ".validate": false
             }
@@ -107,6 +110,27 @@
             },
             "cascoNuevo": {
               ".validate": "newData.val() === 'aeroRuta'"
+            },
+            "atuendo": {
+              ".validate": "newData.hasChildren(['arriba', 'abajo', 'zapas', 'color', 'color2'])",
+              "arriba": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+              },
+              "abajo": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+              },
+              "zapas": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9]{1,30}$/)"
+              },
+              "color": {
+                ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/)"
+              },
+              "color2": {
+                ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/)"
+              },
+              "$otro": {
+                ".validate": false
+              }
             },
             "$otro": {
               ".validate": false
@@ -264,6 +288,24 @@
             }
           }
         },
+        "bots": {
+          "$uid": {
+            ".write": "auth != null && auth.provider !== 'anonymous' && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['def', 'pos', 't'])",
+            "def": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000"
+            },
+            "pos": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          }
+        },
         "entrenos": {
           "$uid": {
             ".write": "auth != null && auth.provider !== 'anonymous' && auth.uid === $uid",
@@ -409,6 +451,9 @@
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
         },
         "rueda": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000000"
+        },
+        "correr": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000000"
         },
         "t": {

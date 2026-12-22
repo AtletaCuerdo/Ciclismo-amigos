@@ -86,6 +86,52 @@ export function parsearIndoorBikeData(dv: DataView): DatosRodillo {
 }
 
 // ---------------------------------------------------------------------------
+// Cinta de correr · FTMS Treadmill Data (0x2ACD) y Running Speed & Cadence (0x2A53)
+// ---------------------------------------------------------------------------
+
+export interface DatosCinta {
+  velocidad?: number; // km/h
+  /** Inclinación real de la cinta (%): solo informativa, no cambia la velocidad. */
+  inclinacion?: number;
+  pulso?: number; // ppm
+}
+
+export function parsearTreadmillData(dv: DataView): DatosCinta {
+  const r = new Lector(dv);
+  const flags = r.u16() ?? 0;
+  const d: DatosCinta = {};
+  // Como en los rodillos: el bit 0 va al revés (a 0, la velocidad SÍ está)
+  if (!bit(flags, 0)) {
+    const v = r.u16();
+    if (v !== undefined) d.velocidad = v / 100;
+  }
+  if (bit(flags, 1)) r.saltar(2); // velocidad media
+  if (bit(flags, 2)) r.saltar(3); // distancia total (uint24)
+  if (bit(flags, 3)) {
+    const i = r.s16();
+    if (i !== undefined && i !== 0x7fff) d.inclinacion = i / 10;
+    r.saltar(2); // ángulo de la rampa
+  }
+  if (bit(flags, 4)) r.saltar(4); // desnivel positivo y negativo
+  if (bit(flags, 5)) r.saltar(1); // ritmo
+  if (bit(flags, 6)) r.saltar(1); // ritmo medio
+  if (bit(flags, 7)) r.saltar(5); // energía
+  if (bit(flags, 8)) {
+    const hr = r.u8();
+    if (hr) d.pulso = hr;
+  }
+  return d;
+}
+
+/** Velocidad (km/h) de un sensor de carrera: cintas sin FTMS o un sensor en la zapatilla. */
+export function parsearRsc(dv: DataView): DatosCinta {
+  const r = new Lector(dv);
+  r.u8();
+  const v = r.u16();
+  return v === undefined ? {} : { velocidad: (v / 256) * 3.6 };
+}
+
+// ---------------------------------------------------------------------------
 // FTMS · Supported Power Range (0x2AD8)
 // ---------------------------------------------------------------------------
 
