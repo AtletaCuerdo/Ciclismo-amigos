@@ -17,6 +17,7 @@
  * - onDisconnect() borra el nodo si se cierra la web o se pierde la conexión.
  * - Al reconectar se vuelve a registrar onDisconnect y a escribir el nodo completo.
  */
+import { intervalo, quitarIntervalo } from '../reloj';
 import { useEffect, useRef, useState } from 'react';
 import { normalizarAvatar, type Avatar } from '../recorrido/avatar';
 import { leerMiNivel } from '../entrenamiento/nivelPublico';
@@ -214,7 +215,7 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     sala: string;
     nombre: string;
     cancelar: (() => void)[];
-    temporizador: ReturnType<typeof setInterval>;
+    temporizador: number;
   } | null>(null);
 
   const unirse = async (nombreEscrito: string, sala = SALA_POR_DEFECTO) => {
@@ -429,7 +430,7 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
       );
 
       // Envío de mis datos una vez por segundo
-      const temporizador = setInterval(() => {
+      const temporizador = intervalo(() => {
         escribirNodo().catch((e) => setError(mensaje(e)));
       }, 1000);
 
@@ -445,7 +446,7 @@ export function useSalida(leerMisDatos: () => MisDatos, avatar: Avatar) {
     const s = sesion.current;
     if (!s) return;
     sesion.current = null;
-    clearInterval(s.temporizador);
+    quitarIntervalo(s.temporizador);
     s.cancelar.forEach((c) => c());
     const miRef = s.fb.ref(s.fb.db, `salas/${s.sala}/ciclistas/${s.uid}`);
     const miAvatarRef = s.fb.ref(s.fb.db, `salas/${s.sala}/avatares/${s.uid}`);

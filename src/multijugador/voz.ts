@@ -10,6 +10,7 @@
  * Para no llamarse los dos a la vez, llama siempre el de uid «menor». El micro va con cancelación
  * de eco y de ruido del navegador; aun así, mejor con auriculares (el ventilador y el rodillo).
  */
+import { intervalo, quitarIntervalo } from '../reloj';
 
 export type TipoSenal = 'oferta' | 'respuesta' | 'ice';
 export interface Senal {
@@ -154,7 +155,7 @@ export class Voz {
   private estado: EstadoVoz = { ...ESTADO_VOZ_APAGADA };
   private hablando = new Set<string>();
   /** Vigilante: reconecta solo lo que se ha caído o se ha quedado a medias. */
-  private vigilante: ReturnType<typeof setInterval> | null = null;
+  private vigilante: number | null = null;
   /** Desde cuándo no está en la lista de la voz cada uno (al cambiar de circuito se le espera). */
   private ausentes = new Map<string, number>();
 
@@ -231,7 +232,7 @@ export class Voz {
     }
     // Quién está hablando (yo y los demás), 5 veces por segundo
     this.reloj = setInterval(() => this.medirHablando(), 200);
-    this.vigilante = setInterval(() => this.vigilar(), 4000);
+    this.vigilante = intervalo(() => this.vigilar(), 4000);
     this.avisar({ activa: true, conectando: false, mudo: false });
   }
 
@@ -305,7 +306,7 @@ export class Voz {
   async apagar(guardarMicro = false) {
     if (this.reloj) clearInterval(this.reloj);
     this.reloj = null;
-    if (this.vigilante) clearInterval(this.vigilante);
+    if (this.vigilante) quitarIntervalo(this.vigilante);
     this.vigilante = null;
     this.ausentes.clear();
     for (const c of this.cancelar) c();

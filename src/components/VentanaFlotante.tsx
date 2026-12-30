@@ -5,7 +5,6 @@
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { moverRelojesA } from '../reloj';
 
 interface ApiVentanaFlotante {
   requestWindow(opciones?: { width?: number; height?: number }): Promise<Window>;
@@ -51,12 +50,7 @@ export function useVentanaFlotante() {
       copiarEstilos(w.document);
       w.document.title = 'RideCrew';
       w.document.body.className = 'flotante-cuerpo';
-      // Mientras esté abierta, ella mueve la física, la grabación y el ERG (se ve siempre: Chrome no la frena)
-      moverRelojesA(w);
-      w.addEventListener('pagehide', () => {
-        moverRelojesA(null);
-        setVentana(null);
-      });
+      w.addEventListener('pagehide', () => setVentana(null));
       setVentana(w);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -68,7 +62,6 @@ export function useVentanaFlotante() {
   useEffect(
     () => () => {
       api()?.window?.close();
-      moverRelojesA(null);
     },
     [],
   );

@@ -688,10 +688,14 @@ el Bluetooth?) no se puede saber: la web no guarda el registro de conexiones. Si
 Triatlón): botón en el recorrido (solo si existe `documentPictureInPicture`; no hay en Android ni iOS) que abre una ventanita
 siempre encima (`components/VentanaFlotante.tsx`, portal de React con los estilos copiados) con vatios (color según el
 objetivo), pulso, cadencia, bloque del entreno con barra y el siguiente, tiempo, km, velocidad, Pausa/Seguir y el aviso sin
-vatios. Con la ventana principal tapada Chrome frena los `setInterval` (1/s y, a los 5 min, 1/min): `src/reloj.ts`
-(`intervalo`/`quitarIntervalo`/`moverRelojesA`) los pasa a la ventanita mientras está abierta. Todos los de App.tsx,
-useGrabacion y el vigilante del ANT+ van por ahí (**los nuevos también**). En iPad y móvil no se puede: iOS duerme Bluefy y
-Android congela la web al salir; una PWA no lo cambia. Sin reglas nuevas.
+vatios. **Relojes con la web tapada** (`src/reloj.ts`, `intervalo`/`quitarIntervalo`): con la pestaña o ventana tapada
+(Netflix, otra web u otra app), Chrome frena los `setInterval` a 1/s y, a los 5 min, a 1/min. Medido el 30-12 con Chrome de
+verdad (xvfb, pestaña tapada con `/json/activate`, gracia acortada con `--enable-features=IntensiveWakeUpThrottling:
+grace_period_seconds/10`; Playwright no sirve: deja la página «visible»): 3 min tapada, 0,16 km antes y 1,68 km ahora (igual
+que a la vista). `reloj.ts` usa un Web Worker que late cada 25 ms (sus relojes no se frenan) y reparte a cada reloj; sin
+Worker, `setInterval`. Van por ahí todos los de App.tsx, useGrabacion, el vigilante del ANT+, el envío de mi nodo de la salida
+(useSalida) y el vigilante de la voz: **los relojes nuevos de rodar, también**. Vale con o sin ventana flotante. En iPad y
+móvil no se puede: iOS duerme Bluefy y Android congela la web al salir; una PWA no lo cambia. Sin reglas nuevas.
 
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
