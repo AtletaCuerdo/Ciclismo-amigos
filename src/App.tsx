@@ -2643,10 +2643,24 @@ export default function App() {
   };
 
   /** Sale del recorrido; si hay algo grabado, pregunta antes de descartarlo. */
+  // Con algo grabado, «Salir» pregunta: guardar y salir, salir sin guardar o seguir rodando
+  // (Daniel, 30-12: le dio a Salir en vez de Terminar y perdió el entreno)
+  const [preguntaSalir, setPreguntaSalir] = useState(false);
   const salirRecorrido = () => {
-    if (grabacion.hayDatos && !window.confirm('¿Salir sin guardar? Se perderá lo que llevas grabado.')) return;
+    if (grabacion.hayDatos) {
+      setPreguntaSalir(true);
+      return;
+    }
+    salirSinGuardar();
+  };
+  const salirSinGuardar = () => {
+    setPreguntaSalir(false);
+    if (grabacion.hayDatos) {
+      // Se queda una copia 12 h: en el inicio sale «Tienes un entrenamiento sin terminar» por si fue sin querer
+      guardarSesionRef.current();
+      setSesionPendiente(leerSesionEnCurso());
+    } else borrarSesionEnCurso();
     grabacion.descartar();
-    borrarSesionEnCurso();
     soltarPantalla();
     setEnRecorrido(false);
     setEntrenoActivo(null);
@@ -3767,6 +3781,33 @@ export default function App() {
             onSalir={salirRecorrido}
           />
         </Suspense>
+      )}
+      {enRecorrido && preguntaSalir && (
+            <div className="fondo-modal" onClick={() => setPreguntaSalir(false)}>
+              <div className="modal salir-recorrido" role="dialog" aria-modal="true" aria-label="Salir del recorrido" onClick={(e) => e.stopPropagation()}>
+                <h3>¿Quieres guardar lo que llevas?</h3>
+                <p>
+                  Llevas {formatearTiempo(grabacion.segundos)} y {(grabacion.distanciaM / 1000).toFixed(1).replace('.', ',')} km grabados.
+                </p>
+                <button
+                  className="boton-principal"
+                  onClick={() => {
+                    setPreguntaSalir(false);
+                    void terminar(null);
+                  }}
+                >
+                  💾 Guardar y salir
+                </button>
+                <small>Se guarda en tu historial y se sube a Strava, como con «Terminar».</small>
+                <button className="boton-secundario" onClick={salirSinGuardar}>
+                  Salir sin guardar
+                </button>
+                <small>Si te equivocas, en el inicio podrás recuperarlo durante 12 horas.</small>
+                <button className="boton-secundario" onClick={() => setPreguntaSalir(false)}>
+                  Seguir rodando
+                </button>
+              </div>
+            </div>
       )}
     </div>
   );

@@ -697,6 +697,12 @@ Worker, `setInterval`. Van por ahí todos los de App.tsx, useGrabacion, el vigil
 (useSalida) y el vigilante de la voz: **los relojes nuevos de rodar, también**. Vale con o sin ventana flotante. En iPad y
 móvil no se puede: iOS duerme Bluefy y Android congela la web al salir; una PWA no lo cambia. Sin reglas nuevas.
 
+30-12 (2): Daniel de la Cruz perdió un entreno con Jesús: le dio a «Salir» y aceptó «¿Salir sin guardar?» (en la nube su
+última sesión era del 22-12; lo de la sala no se guarda). Ahora «Salir» con algo grabado abre `.salir-recorrido` (App,
+`preguntaSalir`): «💾 Guardar y salir» (= `terminar(null)`, historial y Strava), «Salir sin guardar» (`salirSinGuardar`: deja la
+copia de `sesionEnCurso`, 12 h, y en el inicio sale «⏯️ Tienes un entrenamiento sin terminar» con Retomar) y «Seguir rodando».
+Probado en el navegador los tres caminos. Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 
