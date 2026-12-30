@@ -48,6 +48,7 @@ import { conNivel } from '../entrenamiento/nivelPublico';
 import type { Nutricion } from '../entrenamiento/ridecoins';
 import { ESCENAS, type EscenaFinal } from './EscenaFinal';
 import { Moneda } from './Moneda';
+import { hayVentanaFlotante, useVentanaFlotante, VentanaFlotante, type DatosFlotante } from './VentanaFlotante';
 
 export interface DatosHud extends DatosYo {
   potencia?: number;
@@ -543,6 +544,7 @@ export default function VistaRecorrido({
 }: Props) {
   const [menuNutricion, setMenuNutricion] = useState(false);
   const [masAbierto, setMasAbierto] = useState(false);
+  const flotante = useVentanaFlotante();
   // Cruce: una vez elegido, el aviso grande se quita (si se gira, queda solo la cuenta atrás)
   const [cruceDecidido, setCruceDecidido] = useState(false);
   const hayCruce = !!cruce;
@@ -745,6 +747,55 @@ export default function VistaRecorrido({
   const xYo = xPerfil(yo.distancia);
   const subidas = infoSubidas(yo.distancia);
   const colorPendiente = pend > 4 ? '#ff4d4f' : pend > 1.5 ? '#ffc233' : pend < -1.5 ? '#6ec1ff' : '#f2f4f8';
+  // Ventana flotante (ordenador): lo esencial para rodar viendo una serie en otra ventana
+  const alternarGrabacion = () => {
+    if (grabacion.corriendo) grabacion.pausar();
+    else {
+      mantenerPantallaEncendida(); // por si el sistema la soltó (p. ej. al cambiar de app)
+      grabacion.iniciar();
+    }
+  };
+  let datosFlotante: DatosFlotante | null = null;
+  if (flotante.ventana) {
+    let bloque: string | null = null;
+    let sig: string | null = null;
+    let progreso: number | null = null;
+    let cumplimiento = '';
+    if (entreno) {
+      const t = entreno.segundos;
+      const wDe = (pct: number) => Math.round((pct * entreno.ftp * entreno.intensidad) / 10000);
+      const i = entreno.tramos.findIndex((x) => t >= x.inicio && t < x.inicio + x.duracion);
+      const act = entreno.tramos[i];
+      if (t >= entreno.total) bloque = '¡Entrenamiento completado!';
+      else if (act) {
+        bloque = `${act.libre ? '¡A tope!' : `${entreno.objetivoW ?? '--'} W`} · quedan ${mmss(act.inicio + act.duracion - t)}`;
+        progreso = (t - act.inicio) / act.duracion;
+        const n = entreno.tramos[i + 1];
+        if (n) sig = `${durBloque(n.duracion)} a ${wDe(n.desde)}${n.desde !== n.hasta ? `→${wDe(n.hasta)}` : ''} W`;
+      }
+      if (entreno.objetivoW && yo.potencia !== undefined && !act?.libre) {
+        const d = Math.abs(yo.potencia - entreno.objetivoW) / entreno.objetivoW;
+        cumplimiento = d <= 0.05 ? 'bien' : d <= 0.12 ? 'regular' : 'mal';
+      }
+    }
+    datosFlotante = {
+      potencia: yo.potencia,
+      cumplimiento,
+      objetivoW: entreno?.objetivoW,
+      pulso: yo.pulso,
+      colorPulso: yo.pulso ? colorPulso(yo.pulso, fcMax) : undefined,
+      cadencia: corre || !yo.hayCadencia ? undefined : yo.cadencia,
+      velocidad: yo.velocidad,
+      tiempo: formatearTiempo(grabacion.segundos),
+      km: (grabacion.distanciaM / 1000).toFixed(2).replace('.', ','),
+      bloque,
+      siguiente: sig,
+      progreso,
+      corriendo: grabacion.corriendo,
+      sinVatios: !!sinVatios,
+      onPausa: alternarGrabacion,
+    };
+  }
 
   return (
     <div className="recorrido">
@@ -918,13 +969,7 @@ export default function VistaRecorrido({
         <div className="hud-botones">
           <button
             className="boton-principal"
-            onClick={() => {
-              if (grabacion.corriendo) grabacion.pausar();
-              else {
-                mantenerPantallaEncendida(); // por si el sistema la soltó (p. ej. al cambiar de app)
-                grabacion.iniciar();
-              }
-            }}
+            onClick={alternarGrabacion}
           >
             {grabacion.corriendo ? 'Pausa' : grabacion.hayDatos ? 'Seguir' : 'Empezar'}
           </button>
@@ -939,6 +984,15 @@ export default function VistaRecorrido({
             <span className="etiqueta-boton">{masAbierto ? ' Cerrar' : ' Más'}</span>
           </button>
           <div className={`hud-botones-extra ${masAbierto ? 'abierto' : ''}`}>
+          {hayVentanaFlotante() && (
+            <button
+              className={`boton-secundario ${flotante.ventana ? 'activo' : ''}`}
+              onClick={() => (flotante.ventana ? flotante.cerrar() : void flotante.abrir())}
+              title="Una ventanita siempre encima con vatios, pulso y el bloque del entreno: para rodar viendo una serie o Netflix en otra ventana"
+            >
+              🪟 {flotante.ventana ? 'Cerrar flotante' : 'Ventana flotante'}
+            </button>
+          )}
           {radio && <MenuRadio radio={radio} />}
           {!corre && <div className="menu-bots-ancla" ref={anclaBotsRef}>
             <button
@@ -1526,6 +1580,8 @@ export default function VistaRecorrido({
           </button>
         </div>
       )}
+
+      {flotante.ventana && datosFlotante && <VentanaFlotante ventana={flotante.ventana} d={datosFlotante} />}
 
       {sinVatios && (
         <div className="aviso-sin-vatios" role="alert">

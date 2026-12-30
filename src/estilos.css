@@ -5884,3 +5884,98 @@ a.boton-secundario {
     animation: none;
   }
 }
+
+/* Ventana flotante (Document Picture-in-Picture, ordenador): VentanaFlotante.tsx */
+.flotante-cuerpo {
+  margin: 0;
+  background: #0b1220;
+  color: #e5edf7;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+.flotante {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  height: 100vh;
+  box-sizing: border-box;
+}
+.flotante-aviso {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.9);
+  border: 1px solid #f87171;
+  font-weight: 700;
+  font-size: 13px;
+  text-align: center;
+}
+.flotante-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+}
+.flotante-dato {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.flotante-dato strong {
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.flotante-dato.principal strong {
+  font-size: 46px;
+}
+.flotante-dato strong.bien {
+  color: #4ade80;
+}
+.flotante-dato strong.regular {
+  color: #facc15;
+}
+.flotante-dato strong.mal {
+  color: #f87171;
+}
+.flotante-dato small {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.flotante-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.flotante-bloque small {
+  font-weight: 400;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.flotante-barra {
+  height: 6px;
+  border-radius: 3px;
+  background: #1e293b;
+  overflow: hidden;
+}
+.flotante-barra div {
+  height: 100%;
+  background: linear-gradient(90deg, #22d3ee, #3b82f6);
+}
+.flotante-pie {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.flotante-pie button {
+  padding: 6px 12px;
+  font-size: 13px;
+}

@@ -8,6 +8,7 @@
  *
  * Protocolo ANT (mensajes serie del adaptador): [0xA4, longitud, id, …datos, suma XOR].
  */
+import { intervalo, quitarIntervalo } from '../reloj';
 
 // Tipos mínimos de WebUSB (no vienen con TypeScript)
 interface UsbEndpoint {
@@ -83,7 +84,7 @@ export class RodilloAnt {
   private leyendo = false;
   private resto: number[] = [];
   private ultimoDato = 0;
-  private vigilante: ReturnType<typeof setInterval> | null = null;
+  private vigilante: number | null = null;
   /**
    * Órdenes al rodillo (mensajes confirmados). ANT+ solo admite uno a la vez y a veces se pierden:
    * se mandan de una en una, esperando a que el adaptador diga si llegó, y la orden en vigor
@@ -165,7 +166,7 @@ export class RodilloAnt {
       this.cambiar('buscando');
       this.cb.onLog('ANT+: buscando el rodillo (pedalea un poco para despertarlo)', 'info');
       // Si deja de llegar nada, vuelve a «buscando»; y las órdenes salen de una en una
-      this.vigilante = setInterval(() => {
+      this.vigilante = intervalo(() => {
         if (this.estado === 'conectado' && Date.now() - this.ultimoDato > 5000) this.cambiar('buscando');
         this.despachar();
       }, 250);
@@ -347,7 +348,7 @@ export class RodilloAnt {
     this.cola = [];
     this.enVuelo = null;
     this.vigente = [];
-    if (this.vigilante) clearInterval(this.vigilante);
+    if (this.vigilante) quitarIntervalo(this.vigilante);
     this.vigilante = null;
     const d = this.disp;
     this.disp = null;

@@ -7,6 +7,7 @@
  * El tiempo se calcula con la hora real, no contando ticks, para que no se
  * desvíe si el navegador ralentiza los temporizadores.
  */
+import { intervalo, quitarIntervalo } from '../reloj';
 import { useEffect, useReducer, useRef } from 'react';
 import { nuevoId } from './almacen';
 import { kcalSesion, type DatosCalorias } from './calorias';
@@ -95,7 +96,7 @@ export function useGrabacion(
   leerAdelantoRef.current = leerAdelanto;
 
   useEffect(() => {
-    const id = setInterval(() => {
+    const id = intervalo(() => {
       const s = g.current;
       if (!s.corriendo) return;
       const t = Date.now();
@@ -140,7 +141,7 @@ export function useGrabacion(
       }
       refrescar();
     }, 1000);
-    return () => clearInterval(id);
+    return () => quitarIntervalo(id);
   }, []);
 
   const s = g.current;

@@ -684,6 +684,15 @@ pausa automática) 30 s seguidos sin datos de potencia: aviso rojo `.aviso-sin-v
 rodillo», `sinVatios` en App → VistaRecorrido) y una línea en el Registro. La causa del corte (¿D100 conectado tarde o se le cayó
 el Bluetooth?) no se puede saber: la web no guarda el registro de conexiones. Sin reglas nuevas.
 
+30-12: **🪟 Ventana flotante** (Chrome/Edge en el ordenador; idea de Jesús tras ver el simulador de FitMCP de Planeta
+Triatlón): botón en el recorrido (solo si existe `documentPictureInPicture`; no hay en Android ni iOS) que abre una ventanita
+siempre encima (`components/VentanaFlotante.tsx`, portal de React con los estilos copiados) con vatios (color según el
+objetivo), pulso, cadencia, bloque del entreno con barra y el siguiente, tiempo, km, velocidad, Pausa/Seguir y el aviso sin
+vatios. Con la ventana principal tapada Chrome frena los `setInterval` (1/s y, a los 5 min, 1/min): `src/reloj.ts`
+(`intervalo`/`quitarIntervalo`/`moverRelojesA`) los pasa a la ventanita mientras está abierta. Todos los de App.tsx,
+useGrabacion y el vigilante del ANT+ van por ahí (**los nuevos también**). En iPad y móvil no se puede: iOS duerme Bluefy y
+Android congela la web al salir; una PWA no lo cambia. Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

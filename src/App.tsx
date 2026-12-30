@@ -1,3 +1,4 @@
+import { intervalo, quitarIntervalo } from './reloj';
 import { cargarGraficos, guardarGraficos, type Graficos } from './recorrido/graficos';
 import { Ayuda } from './components/Ayuda';
 import { equipacionTiendaPorId, ponerEquipacion } from './recorrido/equipacionesTienda';
@@ -682,8 +683,8 @@ export default function App() {
 
   // Reloj para descartar datos viejos aunque no llegue nada nuevo
   useEffect(() => {
-    const id = setInterval(() => setAhora(Date.now()), 1000);
-    return () => clearInterval(id);
+    const id = intervalo(() => setAhora(Date.now()), 1000);
+    return () => quitarIntervalo(id);
   }, []);
 
   // ---- Grabación (1 muestra por segundo) ----
@@ -832,7 +833,7 @@ export default function App() {
   useEffect(() => {
     if (!enRecorrido || !autoPausa) return;
     let quieto = 0;
-    const id = setInterval(() => {
+    const id = intervalo(() => {
       const g = grabacionRef.current;
       const w = actualRef.current.potencia ?? 0;
       const cad = actualRef.current.cadencia ?? 0;
@@ -853,7 +854,7 @@ export default function App() {
         g.iniciar();
       }
     }, 1000);
-    return () => clearInterval(id);
+    return () => quitarIntervalo(id);
   }, [enRecorrido, autoPausa]);
   // ---- Aviso «no llegan vatios»: rodando 30 s seguidos sin ningún dato de potencia ----
   // (Paco, 29-12: 25 minutos sin vatios del rodillo yendo pegado a un amigo; no se le grababa
@@ -865,13 +866,13 @@ export default function App() {
       return;
     }
     let sinDatos = 0;
-    const id = setInterval(() => {
+    const id = intervalo(() => {
       // También si la pausa automática la ha parado (sin vatios cree que no pedaleo)
       const rodando = (grabacionRef.current.corriendo || pausadoSoloRef.current) && !correRef.current;
       sinDatos = rodando && actualRef.current.potencia === undefined ? sinDatos + 1 : 0;
       setSinVatios(sinDatos >= 30);
     }, 1000);
-    return () => clearInterval(id);
+    return () => quitarIntervalo(id);
   }, [enRecorrido]);
   const sinVatiosAntesRef = useRef(false);
   useEffect(() => {
@@ -990,7 +991,7 @@ export default function App() {
     let rampaDesde = -1e9;
     const avisar = (texto: string) =>
       setLog((l) => [{ id: ++contadorLog, hora: new Date().toLocaleTimeString('es-ES'), texto, tipo: 'info' as TipoLog }, ...l].slice(0, 300));
-    const id = setInterval(() => {
+    const id = intervalo(() => {
       const t = performance.now();
       const dt = Math.min(0.5, (t - anterior) / 1000);
       anterior = t;
@@ -1175,7 +1176,7 @@ export default function App() {
       }
     }, 100);
     return () => {
-      clearInterval(id);
+      quitarIntervalo(id);
       pendienteRef.current = null;
       velVirtualRef.current = 0;
       rebufoRef.current = 0;
@@ -1777,7 +1778,7 @@ export default function App() {
   const intensidadDjRef = useRef(0);
   useEffect(() => {
     if (!enRecorrido || !dj || !radio.emisora) return;
-    const id = setInterval(() => {
+    const id = intervalo(() => {
       const ftp = perfil.ftp || 200;
       const w = objetivoRef.current ?? actualRef.current.potencia;
       if (w === undefined || !corriendoRef.current) return;
@@ -1786,7 +1787,7 @@ export default function App() {
       const toca = djRef.current.decidir(intensidadDjRef.current, emisoraBaseRef.current, Date.now());
       if (toca && toca !== radioRef.current?.emisora) void radioRef.current?.poner(toca);
     }, 1000);
-    return () => clearInterval(id);
+    return () => quitarIntervalo(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enRecorrido, dj, radio.emisora !== null, perfil.ftp]);
   // Al salir del recorrido se apaga
@@ -2314,8 +2315,8 @@ export default function App() {
   const [relojSeguir, setRelojSeguir] = useState(0);
   useEffect(() => {
     if (!enRecorrido) return;
-    const id = setInterval(() => setRelojSeguir((n) => n + 1), 1000);
-    return () => clearInterval(id);
+    const id = intervalo(() => setRelojSeguir((n) => n + 1), 1000);
+    return () => quitarIntervalo(id);
   }, [enRecorrido]);
   const [entrenoLider, setEntrenoLider] = useState<EntrenoPublicado | null>(null);
   /** Si ya llegó su entreno alguna vez (para saber cuándo lo ha dejado). */
@@ -2470,8 +2471,8 @@ export default function App() {
       void salida.publicarBots(mios.length && hayOtrosRef.current ? fichaBotsAnfitrion(mios, botsRef.current) : null);
     };
     publicar();
-    const id = setInterval(publicar, 3000);
-    return () => clearInterval(id);
+    const id = intervalo(publicar, 3000);
+    return () => quitarIntervalo(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enRecorrido, salida.estado, jefeBotsUid, circuitoId]);
 
@@ -2597,14 +2598,14 @@ export default function App() {
     if (!enRecorrido) return;
     const guardar = () => guardarSesionRef.current();
     // Cada 10 s y, sobre todo, en cuanto la web pasa a segundo plano (notificación, otra app…)
-    const id = setInterval(guardar, 10000);
+    const id = intervalo(guardar, 10000);
     const alOcultar = () => {
       if (document.visibilityState === 'hidden') guardar();
     };
     document.addEventListener('visibilitychange', alOcultar);
     window.addEventListener('pagehide', guardar);
     return () => {
-      clearInterval(id);
+      quitarIntervalo(id);
       document.removeEventListener('visibilitychange', alOcultar);
       window.removeEventListener('pagehide', guardar);
     };
