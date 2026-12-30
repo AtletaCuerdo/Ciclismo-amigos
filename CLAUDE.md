@@ -676,6 +676,14 @@ Series de 8′ o más: desacople dentro de cada serie (sin el primer cuarto). Pi
 «Tempo alto con cambios 3×12′») se juntan en una serie compuesta si hay 2 o más iguales. La huella guarda también los otros
 grupos (`resumen.fc.otras`) para compararlos la próxima vez. Probado con 7 sesiones reales de Jesús (16-12 a 22-12). Sin reglas nuevas.
 
+29-12/30-12: Paco Lara (D100, «todos juntos» con Jesús de anfitrión): Strava 1 h con 36 min pedaleando. Sus datos: los
+primeros 25 min **sin ningún vatio** (pulso sí, por eso las calorías bien); a las 19:26 llegaron de golpe y el ERG fue bien.
+Sin vatios la física no avanza (distancia 0), pero pegado al anfitrión su ciclista se movía con el grupo y no se daba cuenta
+(y al pausar Jesús, con los dos a 0 de `vp`, se quedó pegado a él, quieto). No fue la pausa ni las reglas. Ahora, rodando (o en
+pausa automática) 30 s seguidos sin datos de potencia: aviso rojo `.aviso-sin-vatios` en el recorrido («⚠️ No llegan vatios del
+rodillo», `sinVatios` en App → VistaRecorrido) y una línea en el Registro. La causa del corte (¿D100 conectado tarde o se le cayó
+el Bluetooth?) no se puede saber: la web no guarda el registro de conexiones. Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

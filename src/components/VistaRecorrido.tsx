@@ -170,6 +170,8 @@ interface Props {
   } | null;
   /** Aviso grande para todos cuando el anfitrión cambia algo (carrera libre, reagrupar, suministros). */
   avisoQuedada?: string | null;
+  /** Rodando 30 s seguidos sin datos de potencia: el rodillo o el potenciómetro no están mandando nada. */
+  sinVatios?: boolean;
   /** Velódromo: vueltas dadas dentro y cuántas faltan para que se abra la salida (0: abierta). */
   velodromo?: { hechas: number; faltan: number } | null;
   /** FC máxima (para el color del pulso por zonas). */
@@ -501,6 +503,7 @@ export default function VistaRecorrido({
   cruce,
   quedada,
   avisoQuedada,
+  sinVatios,
   velodromo,
   avatar,
   calidad,
@@ -1521,6 +1524,13 @@ export default function VistaRecorrido({
           <button className="chat-cerrar" onClick={() => setCruceDecidido(false)} aria-label="Cambiar de idea">
             ✕
           </button>
+        </div>
+      )}
+
+      {sinVatios && (
+        <div className="aviso-sin-vatios" role="alert">
+          <strong>⚠️ No llegan vatios del rodillo</strong>
+          <span>Sin vatios no avanzas ni se graba la distancia. Revisa en «🔌 Sensores» que el rodillo (o el potenciómetro) esté conectado.</span>
         </div>
       )}
 

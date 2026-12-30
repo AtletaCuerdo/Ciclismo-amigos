@@ -855,6 +855,30 @@ export default function App() {
     }, 1000);
     return () => clearInterval(id);
   }, [enRecorrido, autoPausa]);
+  // ---- Aviso «no llegan vatios»: rodando 30 s seguidos sin ningún dato de potencia ----
+  // (Paco, 29-12: 25 minutos sin vatios del rodillo yendo pegado a un amigo; no se le grababa
+  // distancia y no se daba cuenta porque su ciclista avanzaba con el grupo)
+  const [sinVatios, setSinVatios] = useState(false);
+  useEffect(() => {
+    if (!enRecorrido) {
+      setSinVatios(false);
+      return;
+    }
+    let sinDatos = 0;
+    const id = setInterval(() => {
+      // También si la pausa automática la ha parado (sin vatios cree que no pedaleo)
+      const rodando = (grabacionRef.current.corriendo || pausadoSoloRef.current) && !correRef.current;
+      sinDatos = rodando && actualRef.current.potencia === undefined ? sinDatos + 1 : 0;
+      setSinVatios(sinDatos >= 30);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [enRecorrido]);
+  const sinVatiosAntesRef = useRef(false);
+  useEffect(() => {
+    if (sinVatios && !sinVatiosAntesRef.current)
+      setLog((l) => [{ id: ++contadorLog, hora: new Date().toLocaleTimeString('es-ES'), texto: 'Aviso: 30 s sin vatios del rodillo ni del potenciómetro', tipo: 'error' as TipoLog }, ...l].slice(0, 300));
+    sinVatiosAntesRef.current = sinVatios;
+  }, [sinVatios]);
   const pesoRef = useRef(perfil.pesoKg);
   pesoRef.current = perfil.pesoKg;
   // Aerodinámica y peso de la bici según el equipo elegido (bici, casco y ruedas)
@@ -3612,6 +3636,7 @@ export default function App() {
                 : null
             }
             avisoQuedada={avisoQuedada}
+            sinVatios={sinVatios}
             suEntreno={
               siguiendo
                 ? { nombre: siguiendo.nombre, cargado: !!entrenoLider && entrenoActivo?.entreno.id === entrenoLider.id, onSoltar: () => setSiguiendo(null) }

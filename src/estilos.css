@@ -5846,3 +5846,41 @@ a.boton-secundario {
 .analisis-grupo-estado.bueno { color: #4ade80; }
 .analisis-grupo-estado.aviso { color: #facc15; }
 .analisis-grupo-estado.serio { color: #f87171; }
+
+/* Rodando sin datos de potencia (rodillo o potenciómetro desconectado) */
+.aviso-sin-vatios {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  pointer-events: none;
+  width: min(460px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(60, 10, 10, 0.9);
+  border: 2px solid #f87171;
+  color: #fff;
+  text-align: center;
+  animation: latido-sin-vatios 1.6s ease-in-out infinite;
+}
+.aviso-sin-vatios strong {
+  font-size: 20px;
+}
+.aviso-sin-vatios span {
+  font-size: 14px;
+  color: #fde2e2;
+}
+@keyframes latido-sin-vatios {
+  50% {
+    border-color: #fecaca;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-sin-vatios {
+    animation: none;
+  }
+}
