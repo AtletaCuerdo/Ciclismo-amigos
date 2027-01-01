@@ -712,6 +712,15 @@ compara» explicando cómo se hicieron (`comoFue`). Si no quedan 2 iguales (`sin
 La huella usa los vatios reales. Probado con 11 sesiones de Jesús: cambian 4 (todas porque subió la intensidad en algunas series).
 Sin reglas nuevas.
 
+01-01 (2): **mapa de Strava en La Mancha** (antes en el mar, todos los circuitos encima del mismo punto, y al cambiar de
+circuito salía una raya de 0,7 a 7 km). Strava dice que las «Virtual Ride» no cuentan en las clasificaciones de carretera, así
+que se puede ir a tierra. `prepararGeo` (tcx.ts): centro `LAT0`/`LON0` (39,278, −3,068: viñedos entre Alcázar de San Juan y
+Tomelloso, sin pueblos; Arenales de San Gregorio queda al noreste) y cada circuito movido y girado (`SITIO_CIRCUITO`, calculado
+para que los cruces casi coincidan: hueco máximo 1,8 km; **recalcular si se añade un circuito o un cruce**). Todo ocupa ~7 × 8 km.
+Enlace al cambiar de circuito (cruce o meta): el primer tramo del circuito nuevo sale desplazado desde donde se dejó el anterior
+y se coloca poco a poco (300 m a 3 km, `enlaces`), sin rayas rectas; también la altitud. Solo las sesiones nuevas; las muestras de
+la nube no guardan `s`, así que las sesiones bajadas de la nube no llevan mapa. Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

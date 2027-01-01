@@ -13,10 +13,29 @@ const entero = (n: number) => Math.round(n).toString();
 export type Geo = (s: number, t?: number) => { lat: number; lon: number; alt: number };
 
 /**
- * Mapa virtual para Strava (como hace Zwift con Watopia): los circuitos se sitúan en mitad del
- * Mediterráneo, al este de Menorca, donde no hay segmentos reales con los que se pueda cruzar.
- * Todos salen del mismo punto del mapa: si se cambia de circuito al cruzar la meta, el recorrido
- * sigue sin saltos. null si la sesión no guarda su recorrido.
+ * Sitio de cada circuito en el mapa (m y grados de giro sobre el del Lago), calculado para que sus
+ * cruces caigan lo más cerca posible unos de otros (queda como mucho ~1,8 km, que se une con el
+ * enlace de `prepararGeo`). Si se añade un circuito o un cruce, volver a calcularlo.
+ */
+const SITIO_CIRCUITO: Record<string, { x: number; z: number; giro: number }> = {
+  vuelta17: { x: 0, z: 0, giro: 0 },
+  ribera: { x: 1607, z: 2198, giro: 18.1 },
+  sierra: { x: 511, z: -301, giro: 303.2 },
+  costa: { x: -6373, z: 2142, giro: 141.2 },
+  velodromo: { x: -935, z: 981, giro: 8.4 },
+};
+
+/** Centro del mapa: campos de La Mancha, entre Alcázar de San Juan y Tomelloso (Ciudad Real). */
+const LAT0 = 39.278;
+const LON0 = -3.068;
+
+/**
+ * Mapa virtual para Strava (como hace Zwift con sus mundos): todos los circuitos juntos en una
+ * comarca de La Mancha, colocados para que los cruces casi coincidan. Las sesiones suben como
+ * «Virtual Ride», que no cuentan en las clasificaciones de los segmentos de carretera. Al cambiar
+ * de circuito (cruce o meta), el dibujo no da un salto: el primer tramo del circuito nuevo sale
+ * desplazado desde donde se dejó el anterior y se va colocando poco a poco (como un desvío).
+ * null si la sesión no guarda su recorrido.
  */
 export async function prepararGeo(e: Entreno): Promise<Geo | null> {
   const id = e.resumen.circuito;
@@ -27,24 +46,20 @@ export async function prepararGeo(e: Entreno): Promise<Geo | null> {
     import('../recorrido/perfil'),
   ]);
   const paso = 5;
-  const lat0 = 39.5;
-  const lon0 = 5.0;
   const mLat = 111320;
-  const mLon = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const mLon = 111320 * Math.cos((LAT0 * Math.PI) / 180);
+  // El centro del dibujo (todos los circuitos) cae en LAT0/LON0
+  const centro = { x: -2200, z: 1300 };
   const trazados = new Map<string, ReturnType<typeof trazadoDe>>();
   const cambios = e.resumen.circuitos?.length ? e.resumen.circuitos : [[0, id] as [number, string]];
-  // Circuito en el que se iba a la hora t
-  const circuitoEn = (t: number) => {
-    let actual = cambios[0][1];
-    for (const [desde, c] of cambios) if (t >= desde) actual = c;
-    return circuitoPorId(actual);
-  };
   // Cada circuito tiene la meta a una altitud distinta (la Sierra a 300 m, la costa a 6 m). Para
   // que la gráfica de desnivel no dé un salto al cambiar de circuito en meta, todas las metas se
   // ponen a la altitud de la meta del primer circuito; luego cada uno sube y baja lo suyo.
   const metaBase = circuitoPorId(cambios[0][1]).puntos[0][1];
-  return (sAbs: number, t?: number) => {
-    const c = circuitoEn(t ?? Infinity);
+
+  /** Punto (m, este y sur) y altitud del circuito `cid` en el punto s. */
+  const enCircuito = (cid: string, sAbs: number) => {
+    const c = circuitoPorId(cid);
     let tr = trazados.get(c.id);
     if (!tr) {
       tr = trazadoDe(c, paso);
@@ -57,7 +72,44 @@ export async function prepararGeo(e: Entreno): Promise<Geo | null> {
     const f = x - Math.floor(x);
     const px = tr.x[i] + (tr.x[j] - tr.x[i]) * f - tr.x[0];
     const pz = tr.z[i] + (tr.z[j] - tr.z[i]) * f - tr.z[0];
-    return { lat: lat0 - pz / mLat, lon: lon0 + px / mLon, alt: altitudEnCircuito(c, sAbs) - c.puntos[0][1] + metaBase };
+    const sitio = SITIO_CIRCUITO[c.id] ?? { x: 0, z: 0, giro: 0 };
+    const a = (sitio.giro * Math.PI) / 180;
+    return {
+      x: px * Math.cos(a) - pz * Math.sin(a) + sitio.x - centro.x,
+      z: px * Math.sin(a) + pz * Math.cos(a) + sitio.z - centro.z,
+      alt: altitudEnCircuito(c, sAbs) - c.puntos[0][1] + metaBase,
+    };
+  };
+
+  // Enlaces: en cada cambio, lo que separa el punto donde se dejó un circuito del punto donde se
+  // entra en el otro; se reparte a lo largo de los primeros metros del nuevo (de 300 m a 3 km).
+  const enlaces = cambios.slice(1).flatMap(([desde, cid], k) => {
+    const antes = [...e.muestras].reverse().find((m) => m.t < desde && m.s !== undefined);
+    const despues = e.muestras.find((m) => m.t >= desde && m.s !== undefined);
+    if (!antes || !despues) return [];
+    const a = enCircuito(cambios[k][1], antes.s!);
+    const b = enCircuito(cid, despues.s!);
+    const hueco = Math.hypot(a.x - b.x, a.z - b.z);
+    return [{ desde, sEntrada: despues.s!, dx: a.x - b.x, dz: a.z - b.z, dAlt: a.alt - b.alt, largo: Math.min(3000, Math.max(300, hueco * 1.6)) }];
+  });
+
+  return (sAbs: number, t?: number) => {
+    const ahora = t ?? Infinity;
+    let actual = cambios[0][1];
+    for (const [desde, c] of cambios) if (ahora >= desde) actual = c;
+    const p = enCircuito(actual, sAbs);
+    let enlace: (typeof enlaces)[number] | undefined;
+    for (const en of enlaces) if (ahora >= en.desde) enlace = en;
+    if (enlace) {
+      const hecho = (sAbs - enlace.sEntrada) / enlace.largo;
+      if (hecho >= 0 && hecho < 1) {
+        const queda = 1 - hecho * hecho * (3 - 2 * hecho);
+        p.x += enlace.dx * queda;
+        p.z += enlace.dz * queda;
+        p.alt += enlace.dAlt * queda;
+      }
+    }
+    return { lat: LAT0 - p.z / mLat, lon: LON0 + p.x / mLon, alt: p.alt };
   };
 }
 
