@@ -52,16 +52,18 @@ function GraficaSeries({ a }: { a: GrupoFc }) {
           ) : null,
         )}
         {foco !== null && <line x1={x(foco)} x2={x(foco)} y1={arriba} y2={ALTO - abajo} className="evolucion-cursor" />}
-        {/* Tendencia (recta de regresión) */}
-        <line
-          x1={x(0)}
-          x2={x(s.length - 1)}
-          y1={y(y0)}
-          y2={y(y0 + d.porSerie * (s.length - 1))}
-          stroke={COLOR_TENDENCIA}
-          strokeWidth={2}
-          strokeDasharray="6 4"
-        />
+        {/* Tendencia (recta de regresión): solo si las series se hicieron a los mismos vatios */}
+        {a.comparable && (
+          <line
+            x1={x(0)}
+            x2={x(s.length - 1)}
+            y1={y(y0)}
+            y2={y(y0 + d.porSerie * (s.length - 1))}
+            stroke={COLOR_TENDENCIA}
+            strokeWidth={2}
+            strokeDasharray="6 4"
+          />
+        )}
         <polyline
           points={s.map((v, i) => `${x(i)},${y(v.pulsoEstable)}`).join(' ')}
           fill="none"
@@ -90,7 +92,7 @@ function GraficaSeries({ a }: { a: GrupoFc }) {
           <strong>Serie {s[foco].n}</strong>
           <span>Pulso estable: {Math.round(s[foco].pulsoEstable)} ppm</span>
           <span>Final: {Math.round(s[foco].pulsoFinal)} ppm</span>
-          <span>Vatios: {Math.round(s[foco].vatios)} W</span>
+          <span>Vatios: {Math.round(s[foco].vatiosMedios ?? s[foco].vatios)} W</span>
           {s[foco].recupera !== undefined && <span>Baja en 1′: {Math.round(s[foco].recupera!)} ppm</span>}
         </div>
       )}
@@ -108,78 +110,109 @@ function GrupoSeries({ g, titulo }: { g: GrupoFc; titulo: string }) {
     <div className="analisis-grupo">
       <div className="cabecera-panel">
         <h3>
-          {titulo}: {g.descripcion} <span className={`analisis-grupo-estado ${e.clase}`}>{e.icono} {e.etiqueta}</span>
+          {titulo}: {g.descripcion}{' '}
+          <span className={`analisis-grupo-estado ${e.clase}`}>
+            {e.icono} {e.etiqueta}
+          </span>
         </h3>
         <button className="boton-secundario" onClick={() => setTabla((t) => !t)}>
           {tabla ? 'Ver gráfica' : 'Ver como tabla'}
         </button>
       </div>
-      <div className="analisis-cifras">
-        <div>
-          <strong>
-            {g.deriva.total >= 0 ? '+' : '−'}
-            {Math.abs(Math.round(g.deriva.total))} ppm
-          </strong>
-          <span>{g.series.length === 2 ? 'de la 1.ª a la 2.ª' : 'deriva de la 1.ª a la última'}</span>
+      {!g.comparable ? (
+        <div className="analisis-cifras">
+          <div>
+            <strong>
+              {Math.round(g.series[0].vatiosMedios)} → {Math.round(g.series[g.series.length - 1].vatiosMedios)} W
+            </strong>
+            <span>vatios medios de la 1.ª a la última</span>
+          </div>
+          <div>
+            <strong>
+              {Math.round(g.series[0].pulsoEstable)} → {Math.round(g.series[g.series.length - 1].pulsoEstable)} ppm
+            </strong>
+            <span>pulso estable</span>
+          </div>
+          {g.dentro !== undefined && (
+            <div>
+              <strong>{pct1(g.dentro)} %</strong>
+              <span>desacople en la serie a vatios estables</span>
+            </div>
+          )}
         </div>
-        {g.series.length >= 3 ? (
-          <div>
-            <strong>{g.deriva.significativa ? 'Sí' : 'No'}</strong>
-            <span>significativa (p &lt; 0,05)</span>
-          </div>
-        ) : (
+      ) : (
+        <div className="analisis-cifras">
           <div>
             <strong>
-              {g.deriva.pct >= 0 ? '+' : '−'}
-              {pct1(Math.abs(g.deriva.pct))} %
+              {g.deriva.total >= 0 ? '+' : '−'}
+              {Math.abs(Math.round(g.deriva.total))} ppm
             </strong>
-            <span>de pulso con los mismos vatios</span>
+            <span>{g.series.length === 2 ? 'de la 1.ª a la 2.ª' : 'deriva de la 1.ª a la última'}</span>
           </div>
-        )}
-        {g.desacople !== undefined && (
-          <div>
-            <strong>{pct1(g.desacople)} %</strong>
-            <span>desacople aeróbico</span>
-          </div>
-        )}
-        {g.dentro !== undefined && (
-          <div>
-            <strong>{pct1(g.dentro)} %</strong>
-            <span>desacople dentro de cada serie</span>
-          </div>
-        )}
-        {g.frenteAnterior && (
-          <div>
-            <strong>
-              {g.frenteAnterior.pct >= 0 ? '+' : '−'}
-              {pct1(Math.abs(g.frenteAnterior.pct))} %
-            </strong>
-            <span>eficiencia frente a la última vez</span>
-          </div>
-        )}
-      </div>
+          {g.series.length >= 3 ? (
+            <div>
+              <strong>{g.deriva.significativa ? 'Sí' : 'No'}</strong>
+              <span>significativa (p &lt; 0,05)</span>
+            </div>
+          ) : (
+            <div>
+              <strong>
+                {g.deriva.pct >= 0 ? '+' : '−'}
+                {pct1(Math.abs(g.deriva.pct))} %
+              </strong>
+              <span>de pulso con los mismos vatios</span>
+            </div>
+          )}
+          {g.desacople !== undefined && (
+            <div>
+              <strong>{pct1(g.desacople)} %</strong>
+              <span>desacople aeróbico</span>
+            </div>
+          )}
+          {g.dentro !== undefined && (
+            <div>
+              <strong>{pct1(g.dentro)} %</strong>
+              <span>desacople dentro de cada serie</span>
+            </div>
+          )}
+          {g.frenteAnterior && (
+            <div>
+              <strong>
+                {g.frenteAnterior.pct >= 0 ? '+' : '−'}
+                {pct1(Math.abs(g.frenteAnterior.pct))} %
+              </strong>
+              <span>eficiencia frente a la última vez</span>
+            </div>
+          )}
+        </div>
+      )}
       {tabla ? (
         <div className="evolucion-tabla">
           <table>
             <thead>
               <tr>
                 <th>Serie</th>
-                <th>Vatios</th>
+                <th>Vatios (media)</th>
                 <th>Pulso estable</th>
                 <th>Pulso final</th>
                 <th>Baja en 1′</th>
               </tr>
             </thead>
             <tbody>
-              {g.series.map((s) => (
-                <tr key={s.n}>
-                  <td>{s.n}</td>
-                  <td>{Math.round(s.vatios)} W</td>
-                  <td>{Math.round(s.pulsoEstable)} ppm</td>
-                  <td>{Math.round(s.pulsoFinal)} ppm</td>
-                  <td>{s.recupera !== undefined ? `${Math.round(s.recupera)} ppm` : '—'}</td>
-                </tr>
-              ))}
+              {[...g.series, ...(g.distintas ?? [])]
+                .sort((x, y) => x.n - y.n)
+                .map((s) => (
+                  <tr key={s.n} className={g.distintas?.includes(s) ? 'analisis-fila-fuera' : undefined}>
+                    <td>
+                      {s.n}
+                      {g.distintas?.includes(s) ? ' (no se compara)' : ''}
+                    </td>
+                    <td>{Math.round(s.vatiosMedios ?? s.vatios)} W</td>
+                    <td>{Math.round(s.pulsoEstable)} ppm</td>
+                    <td>{Math.round(s.pulsoFinal)} ppm</td>
+                    <td>{s.recupera !== undefined ? `${Math.round(s.recupera)} ppm` : '—'}</td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
@@ -221,7 +254,7 @@ export function AnalisisFrecuencia({ a }: { a: AnalisisFc }) {
       ))}
       {a.grupos.length > 0 && (
         <p className="detalle">
-          Puntos: pulso medio de la segunda mitad de cada serie (cuando ya se ha estabilizado). Línea discontinua: la tendencia.
+          Puntos: pulso medio de la segunda mitad de cada serie (cuando ya se ha estabilizado).{a.grupos.some((g) => g.comparable) && ' Línea discontinua: la tendencia.'}
         </p>
       )}
 
@@ -242,8 +275,8 @@ export function AnalisisFrecuencia({ a }: { a: AnalisisFc }) {
         ))}
       </ul>
       <p className="detalle">
-        Es una orientación a partir de tu pulso: el calor, la hidratación, el café o el estrés también lo mueven. Si tienes
-        dudas sobre tu salud, consulta con un médico.
+        Es una orientación a partir de tu pulso: el calor, la hidratación, el café o el estrés también lo mueven. Si tienes dudas sobre tu
+        salud, consulta con un médico.
       </p>
     </div>
   );

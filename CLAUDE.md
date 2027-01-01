@@ -703,6 +703,15 @@ móvil no se puede: iOS duerme Bluefy y Android congela la web al salir; una PWA
 copia de `sesionEnCurso`, 12 h, y en el inicio sale «⏯️ Tienes un entrenamiento sin terminar» con Retomar) y «Seguir rodando».
 Probado en el navegador los tres caminos. Sin reglas nuevas.
 
+01-01: análisis de pulso con los **vatios de verdad** (Jesús: 2×20′ a 202 W, la 2.ª subiendo con «+» cada 5′, 220 W de media
+y 245 W al final: salía «fatiga» por +9 ppm). Cada serie guarda `vatiosMedios`, `vatiosInicio`/`vatiosFin` (primer y último cuarto);
+solo se comparan las hechas a los mismos vatios reales (±4 % entre ellas, `mismosVatios`) y sin subir o bajar a mitad (> 6 %,
+`escalonada`; si el bloque ya sube y baja en el entreno, ondas o rampas, `formaDelEntreno`, eso no cuenta). Las demás salen «no se
+compara» explicando cómo se hicieron (`comoFue`). Si no quedan 2 iguales (`sinComparar`, `comparable: false`): vatios y pulso de la
+1.ª a la última y si el pulso subió más o menos que los vatios; sin deriva ni recta en la gráfica, y sin huella para la próxima vez.
+La huella usa los vatios reales. Probado con 11 sesiones de Jesús: cambian 4 (todas porque subió la intensidad en algunas series).
+Sin reglas nuevas.
+
 ### Probado
 - iPad con Bluefy: va fluido (confirmado por el usuario el 27-09).
 

@@ -20,7 +20,13 @@ export interface Serie {
   inicioS: number;
   duracionS: number;
   objetivoW: number;
+  /** Vatios medios de la segunda mitad (la misma parte que el pulso estable). */
   vatios: number;
+  /** Vatios medios de toda la serie, como se hizo de verdad (con + / − o sin ERG puede no ser el objetivo). */
+  vatiosMedios: number;
+  /** Vatios del primer y del último cuarto: si difieren mucho, la serie fue subiendo (o bajando). */
+  vatiosInicio: number;
+  vatiosFin: number;
   /** Pulso medio de la segunda mitad (ya estabilizado). */
   pulsoEstable: number;
   /** Pulso de los últimos 15 s. */
@@ -43,8 +49,12 @@ export interface Tendencia {
 export type Estado = 'muy-bien' | 'bien' | 'atencion' | 'fatiga';
 
 export interface GrupoFc {
-  /** Series comparables entre sí (mismos vatios y misma duración). */
+  /** Series comparables entre sí (mismos vatios de verdad y misma duración). */
   series: Serie[];
+  /** Series del mismo bloque del entreno que se hicieron a otros vatios (subiendo o bajando la intensidad): no se comparan. */
+  distintas?: Serie[];
+  /** false: ninguna pareja de series se hizo a los mismos vatios; el pulso no se compara como «deriva». */
+  comparable: boolean;
   descripcion: string;
   deriva: Tendencia;
   /** Desacople aeróbico entre la primera y la segunda mitad de las series (3 o más). */
@@ -76,8 +86,8 @@ export interface AnalisisFc {
 
 /** t de Student crítico (dos colas, 95 %) para 1…30 grados de libertad; más allá, ~1,96. */
 const T95 = [
-  12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.2, 2.18, 2.16, 2.14, 2.13, 2.12, 2.11, 2.1, 2.09, 2.09,
-  2.08, 2.07, 2.07, 2.06, 2.06, 2.06, 2.05, 2.05, 2.05, 2.04,
+  12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.2, 2.18, 2.16, 2.14, 2.13, 2.12, 2.11, 2.1, 2.09, 2.09, 2.08, 2.07, 2.07,
+  2.06, 2.06, 2.06, 2.05, 2.05, 2.05, 2.04,
 ];
 const tCritico = (gl: number) => (gl <= 0 ? Infinity : gl <= 30 ? T95[gl - 1] : 1.96 + 2.4 / gl);
 
@@ -134,10 +144,10 @@ export function analizarFc(
     const pulsos = segunda.flatMap((m) => (m.hr ? [m.hr] : []));
     if (pulsos.length < Math.min(20, duracionS / 4) || dentro.length < duracionS * 0.7) return undefined;
     const finales = dentro.slice(-15).flatMap((m) => (m.hr ? [m.hr] : []));
-    const despues = entre(muestras, enMarcha, inicioS + duracionS + 50, inicioS + duracionS + 65).flatMap((m) =>
-      m.hr ? [m.hr] : [],
-    );
+    const despues = entre(muestras, enMarcha, inicioS + duracionS + 50, inicioS + duracionS + 65).flatMap((m) => (m.hr ? [m.hr] : []));
     const vatios = media(segunda.flatMap((m) => (m.p !== undefined ? [m.p] : [])));
+    const ws = (xs: Muestra[]) => media(xs.flatMap((m) => (m.p !== undefined ? [m.p] : [])));
+    const cuarto = Math.max(1, Math.floor(dentro.length / 4));
     // La recuperación solo cuenta si después viene algo suave (no otra serie)
     const wDespues = media(
       entre(muestras, enMarcha, inicioS + duracionS, inicioS + duracionS + 60).flatMap((m) => (m.p !== undefined ? [m.p] : [])),
@@ -151,6 +161,9 @@ export function analizarFc(
       duracionS,
       objetivoW,
       vatios,
+      vatiosMedios: ws(dentro),
+      vatiosInicio: ws(dentro.slice(0, cuarto)),
+      vatiosFin: ws(dentro.slice(-cuarto)),
       pulsoEstable,
       pulsoFinal,
       recupera: descansa && despues.length >= 5 ? pulsoFinal - media(despues) : undefined,
@@ -160,9 +173,7 @@ export function analizarFc(
 
   /** Desacople dentro de una serie larga: vatios por pulsación al principio frente al final (sin el primer cuarto, cuando el pulso aún sube). */
   const desacopleDentro = (s: Serie) => {
-    const dentro = entre(muestras, enMarcha, s.inicioS + s.duracionS / 4, s.inicioS + s.duracionS).filter(
-      (m) => m.hr && m.p !== undefined,
-    );
+    const dentro = entre(muestras, enMarcha, s.inicioS + s.duracionS / 4, s.inicioS + s.duracionS).filter((m) => m.hr && m.p !== undefined);
     if (dentro.length < 120) return undefined;
     const mitad = Math.floor(dentro.length / 2);
     const ef = (xs: Muestra[]) => media(xs.map((m) => m.p!)) / media(xs.map((m) => m.hr!));
@@ -215,12 +226,11 @@ export function analizarFc(
   const sueltas = piezas.filter((p) => !tapadas.some((c) => p.inicioS >= c.inicio && p.inicioS < c.fin));
 
   // Todos los grupos de 2 o más series iguales, en el orden en que se hicieron
-  const grupos = [...gruposCompuestos, ...agrupar(sueltas).filter((g) => g.length >= 2)].sort(
-    (a, b) => a[0].inicioS - b[0].inicioS,
-  );
+  const grupos = [...gruposCompuestos, ...agrupar(sueltas).filter((g) => g.length >= 2)].sort((a, b) => a[0].inicioS - b[0].inicioS);
 
   if (grupos.length) {
     const analizados = grupos.map((g) => analizarGrupo(g, anteriores, desacopleDentro));
+    const comparables = analizados.filter((g) => g.comparable);
     // Recuperación: tras cualquier bloque principal que va seguido de un descanso, en orden
     const recs = [...usadas, ...sueltas]
       .filter((s) => s.recupera !== undefined)
@@ -246,11 +256,21 @@ export function analizarFc(
     }
     if (analizados.length > 1)
       explicacion.push('Cada grupo de series se compara solo consigo mismo: las series de distinta duración o vatios no se mezclan.');
+    if (analizados.some((g) => !g.comparable || g.distintas?.length))
+      explicacion.push(
+        'Solo comparamos el pulso entre series hechas a los mismos vatios de verdad (±4 %): si subes o bajas la intensidad en una serie, es normal que el pulso cambie y no lo contamos como cansancio.',
+      );
 
     // Recomendaciones (según el peor grupo)
     const recomendaciones: string[] = [];
     let titulo: string;
-    if (estado === 'fatiga') {
+    if (!comparables.length && estado !== 'fatiga' && estado !== 'atencion') {
+      titulo = 'Series a vatios distintos: el pulso respondió al esfuerzo';
+      recomendaciones.push(
+        'Si quieres que el análisis vea tu deriva cardiaca, haz las series a los mismos vatios (sin tocar + / − en ellas).',
+        'Para subir la intensidad dentro de un entreno, mejor de una serie a la siguiente que a mitad de serie: así cada una sirve de referencia.',
+      );
+    } else if (estado === 'fatiga') {
       titulo = 'Se nota fatiga: el pulso se fue disparando';
       recomendaciones.push(
         'Mañana, día suave (zona 1-2, 45-60′) o descanso.',
@@ -284,7 +304,7 @@ export function analizarFc(
 
     // Grupo principal (más tiempo de trabajo) para la huella; los demás, también, para comparar la próxima vez
     const total = (g: GrupoFc) => g.series.length * g.series[0].duracionS;
-    const [principal, ...otros] = [...analizados].sort((a, b) => total(b) - total(a) || b.series.length - a.series.length);
+    const [principal, ...otros] = [...comparables].sort((a, b) => total(b) - total(a) || b.series.length - a.series.length);
     return {
       tipo: 'series',
       grupos: analizados,
@@ -293,11 +313,13 @@ export function analizarFc(
       titulo,
       explicacion,
       recomendaciones,
-      huella: {
-        clave: principal.clave,
-        ef: principal.ef,
-        ...(otros.length ? { otras: otros.map((g) => ({ clave: g.clave, ef: g.ef })) } : {}),
-      },
+      huella: principal
+        ? {
+            clave: principal.clave,
+            ef: principal.ef,
+            ...(otros.length ? { otras: otros.map((g) => ({ clave: g.clave, ef: g.ef })) } : {}),
+          }
+        : undefined,
     };
   }
 
@@ -339,16 +361,17 @@ export function analizarFc(
 }
 
 /** Analiza un grupo de series iguales: deriva del pulso, desacople y comparación con la última vez. */
-function analizarGrupo(
-  grupo: Serie[],
-  anteriores: EntrenoGuardado[],
-  desacopleDentro: (s: Serie) => number | undefined,
-): GrupoFc {
-  grupo.forEach((s, i) => (s.n = i + 1));
+function analizarGrupo(todas: Serie[], anteriores: EntrenoGuardado[], desacopleDentro: (s: Serie) => number | undefined): GrupoFc {
+  todas.forEach((s, i) => (s.n = i + 1));
+  // Solo se comparan las series hechas a los mismos vatios de verdad y sin subir o bajar a mitad
+  const grupo = mismosVatios(todas);
+  const distintas = todas.filter((s) => !grupo.includes(s));
+  if (grupo.length < 2) return sinComparar(todas, desacopleDentro);
   const n = grupo.length;
   const dur = grupo[0].duracionS;
   const objetivo = Math.round(grupo.reduce((a, s) => a + s.objetivoW, 0) / n);
-  const descripcion = `${n} series de ${durTexto(dur)} a ${objetivo} W`;
+  const reales = Math.round(media(grupo.map((s) => s.vatiosMedios)));
+  const descripcion = `${n} series de ${durTexto(dur)} a ${distintas.length ? reales : objetivo} W`;
   const deriva = tendencia(grupo.map((s) => s.pulsoEstable))!;
   const explicacion: string[] = [];
 
@@ -361,7 +384,16 @@ function analizarGrupo(
       ? `se mantuvo prácticamente igual de la primera a la ${n === 2 ? 'segunda' : 'última'}`
       : `${deriva.total > 0 ? 'subió' : 'bajó'} ${num(Math.abs(deriva.total))} ppm de la primera a la ${n === 2 ? 'segunda' : 'última'} (${deriva.pct > 0 ? '+' : '−'}${num(Math.abs(deriva.pct), 1)} %)`
   }.`;
-  explicacion.push(`Hemos comparado tus ${descripcion}. ${cambio}`);
+  explicacion.push(
+    distintas.length
+      ? `Hemos comparado las ${grupo
+          .map((s) => ordinal(s.n))
+          .join(', ')
+          .replace(/, ([^,]*)$/, ' y $1')} (las que hiciste a los mismos vatios, ${reales} W). ${cambio}`
+      : `Hemos comparado tus ${descripcion}. ${cambio}`,
+  );
+  const forma = !formaDelEntreno(todas);
+  for (const s of distintas) explicacion.push(`La ${ordinal(s.n)} no entra en la comparación: ${comoFue(s, forma)}.`);
 
   let estado: Estado;
   let desacople: number | undefined;
@@ -392,15 +424,19 @@ function analizarGrupo(
   if (dentro !== undefined) {
     explicacion.push(
       `Dentro de cada serie (sin su primer cuarto, mientras el pulso aún sube), tus vatios por pulsación ${dentro >= 0 ? 'bajaron' : 'subieron'} de media un ${num(Math.abs(dentro), 1)} % del principio al final${
-        dentro < 3 ? ': muy buen acople, aguantas el ritmo sin que el pulso se dispare' : dentro < 5 ? ': normal' : ': el pulso se fue subiendo dentro de cada bloque'
+        dentro < 3
+          ? ': muy buen acople, aguantas el ritmo sin que el pulso se dispare'
+          : dentro < 5
+            ? ': normal'
+            : ': el pulso se fue subiendo dentro de cada bloque'
       }.`,
     );
     if (dentro >= 8) estado = peor(estado, 'atencion');
     else if (dentro >= 5 && estado === 'muy-bien') estado = 'bien';
   }
 
-  // Frente a la última vez que hiciste lo mismo
-  const clave = `${Math.round(objetivo / 5) * 5}x${Math.round(dur / 30) * 30}`;
+  // Frente a la última vez que hiciste lo mismo (con los vatios de verdad)
+  const clave = `${Math.round(reales / 5) * 5}x${Math.round(dur / 30) * 30}`;
   const ef = media(grupo.map((s) => s.ef));
   let previa: { ef: number; fecha: number } | undefined;
   for (const g of anteriores) {
@@ -420,5 +456,119 @@ function analizarGrupo(
           : `Frente a la última vez (${fecha.format(frenteAnterior.fecha)}), necesitas un ${num(Math.abs(p), 1)} % más de pulso para los mismos vatios.`,
     );
   }
-  return { series: grupo, descripcion, deriva, desacople, dentro, frenteAnterior, estado, explicacion, clave, ef };
+  return {
+    series: grupo,
+    ...(distintas.length ? { distintas } : {}),
+    comparable: true,
+    descripcion,
+    deriva,
+    desacople,
+    dentro,
+    frenteAnterior,
+    estado,
+    explicacion,
+    clave,
+    ef,
+  };
+}
+
+const ORDINALES = ['1.ª', '2.ª', '3.ª', '4.ª', '5.ª', '6.ª', '7.ª', '8.ª', '9.ª', '10.ª'];
+const ordinal = (n: number) => ORDINALES[n - 1] ?? `${n}.ª`;
+const redondo = (x: number) => Math.round(x);
+
+/** ¿La serie fue subiendo (o bajando) de vatios por dentro? (más de un 6 % del primer cuarto al último) */
+const escalonada = (s: Serie) => Math.abs(s.vatiosFin - s.vatiosInicio) > s.vatiosInicio * 0.06;
+
+/**
+ * ¿Las series de este bloque suben o bajan por dentro ya en el entreno (ondas, rampas)? Se mira en las
+ * que se hicieron a los vatios del entreno: si esas ya suben o bajan, la forma es del entreno, no tuya.
+ */
+const formaDelEntreno = (series: Serie[]) =>
+  series.some((s) => Math.abs(s.vatiosMedios - s.objetivoW) <= s.objetivoW * 0.04 && escalonada(s));
+
+/** El grupo más grande de series hechas a los mismos vatios de verdad (±4 % entre ellas). */
+function mismosVatios(series: Serie[]): Serie[] {
+  const estables = formaDelEntreno(series) ? series : series.filter((s) => !escalonada(s));
+  let mejor: Serie[] = [];
+  for (const c of estables) {
+    const g = estables.filter((s) => Math.abs(s.vatiosMedios - c.vatiosMedios) <= c.vatiosMedios * 0.04);
+    if (g.length > mejor.length) mejor = g;
+  }
+  return mejor;
+}
+
+/** Cómo se hizo una serie que no se compara («la hiciste subiendo de 202 a 245 W…»). */
+function comoFue(s: Serie, conForma = true) {
+  const dif = ((s.vatiosMedios - s.objetivoW) / s.objetivoW) * 100;
+  const frente =
+    Math.abs(dif) > 4
+      ? ` (${dif > 0 ? 'le subiste la intensidad' : 'le bajaste la intensidad'}: ${dif > 0 ? '+' : '−'}${num(Math.abs(dif))} % sobre los ${redondo(s.objetivoW)} W del entreno)`
+      : '';
+  return conForma && escalonada(s)
+    ? `la hiciste ${s.vatiosFin > s.vatiosInicio ? 'subiendo' : 'bajando'} de ${redondo(s.vatiosInicio)} a ${redondo(s.vatiosFin)} W, ${redondo(s.vatiosMedios)} W de media${frente}`
+    : `la hiciste a ${redondo(s.vatiosMedios)} W${frente}`;
+}
+
+/**
+ * Series del mismo bloque del entreno hechas a vatios distintos: no hay deriva que medir, pero sí se
+ * puede ver si el pulso subió en proporción al esfuerzo extra (el pulso sube menos que los vatios: lo
+ * normal) o más (cansancio o calor).
+ */
+function sinComparar(series: Serie[], desacopleDentro: (s: Serie) => number | undefined): GrupoFc {
+  const n = series.length;
+  const dur = series[0].duracionS;
+  const objetivo = Math.round(media(series.map((s) => s.objetivoW)));
+  const descripcion = `${n} series de ${durTexto(dur)} (${series.map((s) => `${redondo(s.vatiosMedios)} W`).join(' · ')})`;
+  const primera = series[0];
+  const ultima = series[n - 1];
+  const deriva = tendencia(series.map((s) => s.pulsoEstable))!;
+  const explicacion: string[] = [
+    `Las ${n === 2 ? 'dos' : n} series de ${durTexto(dur)} eran iguales en el entreno (${objetivo} W), pero no las hiciste a los mismos vatios, así que su pulso no se compara como «deriva»:`,
+    ...series.map((s) => `${ordinal(s.n)}: ${comoFue(s, !formaDelEntreno(series))}.`),
+  ];
+  const dW = ((ultima.vatios - primera.vatios) / primera.vatios) * 100;
+  const dHr = ((ultima.pulsoEstable - primera.pulsoEstable) / primera.pulsoEstable) * 100;
+  let estado: Estado = 'bien';
+  if (Math.abs(dW) >= 2) {
+    const frase = `En la segunda mitad de cada serie (la parte que usamos para el pulso) pasaste de ${redondo(primera.vatios)} a ${redondo(
+      ultima.vatios,
+    )} W (${dW > 0 ? '+' : '−'}${num(Math.abs(dW))} %) y tu pulso de ${redondo(primera.pulsoEstable)} a ${redondo(ultima.pulsoEstable)} ppm (${
+      dHr >= 0 ? '+' : '−'
+    }${num(Math.abs(dHr))} %)`;
+    if (dW > 0 && dHr > dW + 3) {
+      estado = 'atencion';
+      explicacion.push(`${frase}: el pulso subió bastante más que los vatios, algo de cansancio o calor.`);
+    } else if (dW > 0) {
+      estado = dHr <= dW ? 'muy-bien' : 'bien';
+      explicacion.push(
+        `${frase}: el pulso subió ${dHr <= dW ? 'menos que los vatios, que es lo normal' : 'algo más que los vatios, aún dentro de lo normal'}. Respondiste bien al esfuerzo extra.`,
+      );
+    } else {
+      explicacion.push(`${frase}.`);
+    }
+  }
+  // Desacople dentro de las series largas que se hicieron a vatios estables
+  const estables = dur >= 480 && !formaDelEntreno(series) ? series.filter((s) => !escalonada(s)) : [];
+  const dentros = estables.map(desacopleDentro).filter((x): x is number => x !== undefined);
+  const dentro = dentros.length ? media(dentros) : undefined;
+  if (dentro !== undefined) {
+    explicacion.push(
+      `En ${estables.length === 1 ? `la ${ordinal(estables[0].n)}, que hiciste a vatios estables,` : 'las que hiciste a vatios estables'} tus vatios por pulsación ${dentro >= 0 ? 'bajaron' : 'subieron'} un ${num(Math.abs(dentro), 1)} % del principio al final${
+        dentro < 3 ? ': muy buen acople' : dentro < 5 ? ': normal' : ': el pulso se fue subiendo dentro del bloque'
+      }.`,
+    );
+    if (dentro >= 8) estado = peor(estado, 'atencion');
+    else if (dentro >= 5 && estado === 'muy-bien') estado = 'bien';
+  }
+  return {
+    series,
+    comparable: false,
+    descripcion,
+    deriva,
+    dentro,
+    estado,
+    explicacion,
+    clave: '',
+    ef: media(series.map((s) => s.ef)),
+  };
 }
